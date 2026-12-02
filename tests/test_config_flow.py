@@ -8,12 +8,23 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 
 from custom_components.ddnss.config_flow import key_unique_id
 from custom_components.ddnss.const import DOMAIN
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_USER, ConfigFlowResult
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData, section
 from homeassistant.helpers import entity_registry as er
 
-from .conftest import IPV4_URL, IPV6_URL, TEST_HOST, TEST_KEY, error, flooding, good, query
+from .conftest import (
+    IPV4_URL,
+    IPV6_URL,
+    PRODUCTION_IPV4_URL,
+    PRODUCTION_IPV6_URL,
+    TEST_HOST,
+    TEST_KEY,
+    error,
+    flooding,
+    good,
+    query,
+)
 
 USER_INPUT = {
     "api_key": f" {TEST_KEY} ",
@@ -29,6 +40,18 @@ async def _start(hass: HomeAssistant) -> str:
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
     return result["flow_id"]
+
+
+def _advanced_section(result: ConfigFlowResult) -> section:
+    """The collapsed section that holds the API domain."""
+    assert (schema := result["data_schema"]) is not None
+    value = schema.schema["advanced"]
+    assert isinstance(value, section)
+    return value
+
+
+def _urls(aioclient_mock: AiohttpClientMocker) -> list[str]:
+    return [str(call[1]).split("?")[0] for call in aioclient_mock.mock_calls]
 
 
 async def test_user_flow(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
@@ -216,3 +239,124 @@ async def test_options_removes_disabled_family_sensor(
     await hass.async_block_till_done()
     assert registry.async_get(entity_id) is None
     assert registry.async_get("sensor.nas_zuhause_ddnss_de_ipv4_update_result") is not None
+
+
+async def test_api_domain_is_in_collapsed_section(hass: HomeAssistant) -> None:
+    """The API domain is not among the regular fields but in a collapsed section, defaulting to ddnss.de."""
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert (schema := result["data_schema"]) is not None
+    assert "api_domain" not in schema.schema
+    advanced = _advanced_section(result)
+    assert advanced.options["collapsed"] is True
+    marker = next(iter(advanced.schema.schema))
+    assert marker == "api_domain"
+    assert marker.default() == "ddnss.de"
+    assert advanced.schema.schema[marker].config["options"] == ["ddnss.de", "ddnss-production.de", "ddnss-staging.de"]
+
+
+async def test_user_flow_default_domain_in_section(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """Submitting the section with ddnss.de stores nothing extra and keeps the unique id of the key."""
+    aioclient_mock.get(IPV4_URL, **good())
+    aioclient_mock.get(IPV6_URL, **good())
+    flow_id = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {**USER_INPUT, "advanced": {"api_domain": "ddnss.de"}}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == TEST_HOST
+    assert result["data"] == {"api_key": TEST_KEY, "hosts": TEST_HOST}
+    assert result["result"].unique_id == key_unique_id(TEST_KEY)
+    assert _urls(aioclient_mock) == [IPV4_URL, IPV4_URL, IPV6_URL]
+
+
+async def test_user_flow_production_domain(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """With ddnss-production.de every request goes to ip4/ip6.ddnss-production.de, never to ddnss.de."""
+    aioclient_mock.get(PRODUCTION_IPV4_URL, **good())
+    aioclient_mock.get(PRODUCTION_IPV6_URL, **good())
+    flow_id = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {**USER_INPUT, "advanced": {"api_domain": "ddnss-production.de"}}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == f"{TEST_HOST} (ddnss-production.de)"
+    assert result["data"] == {"api_key": TEST_KEY, "hosts": TEST_HOST, "api_domain": "ddnss-production.de"}
+    entry = result["result"]
+    assert entry.unique_id == key_unique_id(TEST_KEY, "ddnss-production.de")
+    assert entry.unique_id != key_unique_id(TEST_KEY)
+    assert _urls(aioclient_mock) == [PRODUCTION_IPV4_URL, PRODUCTION_IPV4_URL, PRODUCTION_IPV6_URL]
+    assert query(aioclient_mock, 0) == {"key": TEST_KEY, "host": TEST_HOST}
+
+    # The TXT action of the entry uses the same domain.
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PRODUCTION_IPV4_URL, **good())
+    await hass.services.async_call(
+        DOMAIN, "set_txt", {"config_entry_id": entry.entry_id, "txt": "token"}, blocking=True
+    )
+    assert _urls(aioclient_mock) == [PRODUCTION_IPV4_URL]
+
+
+async def test_user_flow_rejects_foreign_domain(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """The API domain accepts only the fixed list."""
+    flow_id = await _start(hass)
+    with pytest.raises(InvalidData):
+        await hass.config_entries.flow.async_configure(
+            flow_id, {**USER_INPUT, "advanced": {"api_domain": "example.com"}}
+        )
+    assert aioclient_mock.call_count == 0
+
+
+async def test_reconfigure_api_domain(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Reconfigure shows the current API domain in the collapsed section and can switch it back and forth."""
+    aioclient_mock.get(IPV4_URL, **good())
+    aioclient_mock.get(IPV6_URL, **good())
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await config_entry.start_reconfigure_flow(hass)
+    assert result["step_id"] == "reconfigure"
+    marker = next(iter(_advanced_section(result).schema.schema))
+    assert marker.description == {"suggested_value": "ddnss.de"}
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PRODUCTION_IPV4_URL, **good())
+    aioclient_mock.get(PRODUCTION_IPV6_URL, **good())
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {"api_key": TEST_KEY, "hosts": TEST_HOST, "advanced": {"api_domain": "ddnss-production.de"}},
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert config_entry.data["api_domain"] == "ddnss-production.de"
+    assert config_entry.unique_id == key_unique_id(TEST_KEY, "ddnss-production.de")
+    assert config_entry.title == f"{TEST_HOST} (ddnss-production.de)"
+    # Validation plus the refresh after the reload, all on the production domain.
+    assert _urls(aioclient_mock) == [PRODUCTION_IPV4_URL, PRODUCTION_IPV4_URL, PRODUCTION_IPV6_URL]
+
+    # A reconfigure without the section keeps the domain; switching back to ddnss.de removes it from the data.
+    result = await config_entry.start_reconfigure_flow(hass)
+    marker = next(iter(_advanced_section(result).schema.schema))
+    assert marker.description == {"suggested_value": "ddnss-production.de"}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"api_key": TEST_KEY, "hosts": "all"})
+    await hass.async_block_till_done()
+    assert config_entry.data["api_domain"] == "ddnss-production.de"
+    assert config_entry.title == "ddnss-production.de"
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(IPV4_URL, **good())
+    aioclient_mock.get(IPV6_URL, **good())
+    result = await config_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"api_key": TEST_KEY, "hosts": TEST_HOST, "advanced": {"api_domain": "ddnss.de"}}
+    )
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    assert config_entry.data == {"api_key": TEST_KEY, "hosts": TEST_HOST}
+    assert config_entry.unique_id == key_unique_id(TEST_KEY)
+    assert config_entry.title == TEST_HOST
+    assert _urls(aioclient_mock) == [IPV4_URL, IPV4_URL, IPV6_URL]

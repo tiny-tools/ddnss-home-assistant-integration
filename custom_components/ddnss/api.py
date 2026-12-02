@@ -7,6 +7,9 @@ Protocol summary (the server answers byte-for-byte like the legacy ddnss.de syst
 - ``GET /upd.php?key=<update key>&host=<fqdn[,fqdn]|all>`` updates the address records of the hosts. Without
   ``ip``/``ip6`` the server uses the sender address of the request, for its own address family only. That is why
   IPv4 goes to ``ip4.ddnss.de`` (A record only) and IPv6 to ``ip6.ddnss.de`` (AAAA record only).
+- The API domain is one of a fixed list (``API_DOMAINS``): ddnss.de, or the production and staging domains of the
+  rebuilt service for tests before and after a migration. Free input is not possible, so the update key can never be
+  sent to a foreign server.
 - ``txtm=1&txt=<value>`` replaces all TXT records of the hosts (also published at ``_acme-challenge.<host>``),
   ``txtm=2`` deletes them. These requests update the address of the sender as well.
 - Success: HTTP 200, header ``DDNSS-Response: good`` and ``Updated N hostname.`` in the HTML body. Unchanged
@@ -28,11 +31,10 @@ from aiohttp import ClientError, ClientSession, ClientSSLError, ClientTimeout
 
 type AddressFamily = Literal["ipv4", "ipv6"]
 
-UPDATE_URLS: dict[AddressFamily | None, str] = {
-    "ipv4": "https://ip4.ddnss.de/upd.php",
-    "ipv6": "https://ip6.ddnss.de/upd.php",
-    None: "https://ddnss.de/upd.php",
-}
+DEFAULT_API_DOMAIN = "ddnss.de"
+API_DOMAINS: tuple[str, ...] = (DEFAULT_API_DOMAIN, "ddnss-production.de", "ddnss-staging.de")
+
+_URL_PREFIXES: dict[AddressFamily | None, str] = {"ipv4": "ip4.", "ipv6": "ip6.", None: ""}
 
 REQUEST_TIMEOUT = ClientTimeout(total=20)
 
@@ -44,6 +46,16 @@ _ERROR_RE = re.compile(r"- (badauth|notfqdn|nohost|badysys) :")
 _TXT_RE = re.compile(r"^[\x20-\x7e]{1,255}$")
 # A host label as ddnss.de accepts it, followed by at least one more label (the zone).
 _HOSTNAME_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
+
+
+def update_url(family: AddressFamily | None, api_domain: str = DEFAULT_API_DOMAIN) -> str:
+    """URL of upd.php for an address family (``None``: the main name, which answers on both families).
+
+    Raise ValueError for a domain outside ``API_DOMAINS``.
+    """
+    if api_domain not in API_DOMAINS:
+        raise ValueError("unsupported API domain")
+    return f"https://{_URL_PREFIXES[family]}{api_domain}/upd.php"
 
 
 class DdnssError(Exception):
@@ -145,14 +157,16 @@ async def async_update(
     family: AddressFamily | None,
     txt: str | None = None,
     clear_txt: bool = False,
+    api_domain: str = DEFAULT_API_DOMAIN,
 ) -> UpdateResult:
     """Send one upd.php request.
 
     ``family`` picks the endpoint and with it the address family the server takes from the sender address
-    (``None`` uses ddnss.de, which answers on both families). ``txt`` sets the TXT record (``txtm=1``),
-    ``clear_txt`` deletes it (``txtm=2``). For an explicit host list, an answer that updated fewer hosts than
-    requested raises DdnssPartialUpdateError.
+    (``None`` uses the main name of the API domain, which answers on both families). ``txt`` sets the TXT record
+    (``txtm=1``), ``clear_txt`` deletes it (``txtm=2``). For an explicit host list, an answer that updated fewer
+    hosts than requested raises DdnssPartialUpdateError. ``api_domain`` must be one of ``API_DOMAINS``.
     """
+    url = update_url(family, api_domain)
     params = {"key": key, "host": hosts}
     if clear_txt:
         params["txtm"] = "2"
@@ -160,18 +174,16 @@ async def async_update(
         params["txtm"] = "1"
         params["txt"] = txt
     try:
-        async with session.get(
-            UPDATE_URLS[family], params=params, timeout=REQUEST_TIMEOUT, allow_redirects=False
-        ) as resp:
+        async with session.get(url, params=params, timeout=REQUEST_TIMEOUT, allow_redirects=False) as resp:
             body = await resp.text(errors="replace")
             result = parse_response(resp.status, resp.headers, body)
     except ClientSSLError as err:
         # Certificate or TLS handshake problem: not a routing problem of the address family.
-        host = UPDATE_URLS[family].split("/")[2]
+        host = url.split("/")[2]
         raise DdnssCertificateError(f"TLS certificate of {host} not accepted ({type(err).__name__})") from None
     except (ClientError, TimeoutError) as err:
         # Never chain or format the aiohttp error itself: some of them carry the request URL with the key.
-        host = UPDATE_URLS[family].split("/")[2]
+        host = url.split("/")[2]
         raise DdnssConnectionError(f"Cannot reach {host} ({type(err).__name__})") from None
     if hosts != HOST_ALL and result.updated_hosts < (requested := len(hosts.split(","))):
         raise DdnssPartialUpdateError(result.updated_hosts, requested)

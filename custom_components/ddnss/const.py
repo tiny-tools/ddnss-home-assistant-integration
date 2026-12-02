@@ -5,6 +5,8 @@ from typing import Final
 
 DOMAIN: Final = "ddnss"
 
+CONF_ADVANCED: Final = "advanced"
+CONF_API_DOMAIN: Final = "api_domain"
 CONF_HOSTS: Final = "hosts"
 CONF_IPV4: Final = "ipv4"
 CONF_IPV6: Final = "ipv6"

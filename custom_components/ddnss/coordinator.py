@@ -19,6 +19,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
 from .api import (
+    DEFAULT_API_DOMAIN,
     AddressFamily,
     DdnssAuthError,
     DdnssBlockedError,
@@ -33,6 +34,7 @@ from .api import (
 )
 from .const import (
     BACKOFF_INTERVALS,
+    CONF_API_DOMAIN,
     CONF_HOSTS,
     CONF_IPV4,
     CONF_IPV6,
@@ -100,6 +102,7 @@ async def async_throttled_update(
     family: AddressFamily | None,
     txt: str | None = None,
     clear_txt: bool = False,
+    api_domain: str = DEFAULT_API_DOMAIN,
 ) -> UpdateResult:
     """Send one update request, spaced from the previous one, and remember an HTTP 503 block."""
     shared = get_shared(hass)
@@ -108,7 +111,13 @@ async def async_throttled_update(
             await asyncio.sleep(wait)
         try:
             return await async_update(
-                async_get_clientsession(hass), key, hosts, family=family, txt=txt, clear_txt=clear_txt
+                async_get_clientsession(hass),
+                key,
+                hosts,
+                family=family,
+                txt=txt,
+                clear_txt=clear_txt,
+                api_domain=api_domain,
             )
         except DdnssBlockedError:
             # Wait at least the regular interval: the block may also be the daily limit of the account.
@@ -148,6 +157,11 @@ class DdnssStatus:
         """Time of the last successful update of any family."""
         times = [s.last_success for s in self.families.values() if s.last_success is not None]
         return max(times, default=None)
+
+
+def entry_api_domain(entry: ConfigEntry) -> str:
+    """API domain of an entry. Entries created without the advanced setting use ddnss.de."""
+    return str(entry.data.get(CONF_API_DOMAIN, DEFAULT_API_DOMAIN))
 
 
 def enabled_families(entry: ConfigEntry) -> list[AddressFamily]:
@@ -236,6 +250,7 @@ class DdnssUpdateCoordinator(DataUpdateCoordinator[DdnssStatus]):
                     self.config_entry.data[CONF_API_KEY],
                     self.config_entry.data[CONF_HOSTS],
                     family=family,
+                    api_domain=entry_api_domain(self.config_entry),
                 )
             except DdnssAuthError as err:
                 state.result = RESULT_BADAUTH

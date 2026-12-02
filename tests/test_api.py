@@ -18,9 +18,10 @@ from custom_components.ddnss.api import (
     is_valid_txt,
     normalize_hosts,
     parse_response,
+    update_url,
 )
 
-from .conftest import IPV4_URL, error, flooding, good
+from .conftest import IPV4_URL, PRODUCTION_IPV4_URL, PRODUCTION_IPV6_URL, error, flooding, good, query
 
 
 def _parse(args: dict):
@@ -88,3 +89,28 @@ def test_is_valid_txt() -> None:
     assert is_valid_txt("x" * 255)
     for bad in ("", "x" * 256, "Grüße", "a\nb", "tab\there"):
         assert not is_valid_txt(bad)
+
+
+def test_update_url() -> None:
+    """URLs derive from the API domain; only the fixed list is accepted."""
+    assert update_url("ipv4") == "https://ip4.ddnss.de/upd.php"
+    assert update_url("ipv6") == "https://ip6.ddnss.de/upd.php"
+    assert update_url(None) == "https://ddnss.de/upd.php"
+    assert update_url("ipv4", "ddnss-production.de") == PRODUCTION_IPV4_URL
+    assert update_url("ipv6", "ddnss-production.de") == PRODUCTION_IPV6_URL
+    assert update_url(None, "ddnss-staging.de") == "https://ddnss-staging.de/upd.php"
+    for bad in ("example.com", "evil.ddnss.de", "ddnss.de.example.com", ""):
+        with pytest.raises(ValueError):
+            update_url("ipv4", bad)
+
+
+async def test_update_other_api_domain(aioclient_mock: AiohttpClientMocker) -> None:
+    """An update with another API domain goes only to that domain."""
+    aioclient_mock.get(PRODUCTION_IPV6_URL, **good())
+    async with aioclient_mock.create_session(asyncio.get_running_loop()) as session:
+        result = await async_update(
+            session, "k", "nas-zuhause.ddnss.de", family="ipv6", api_domain="ddnss-production.de"
+        )
+    assert result.updated_hosts == 1
+    assert [str(call[1]).split("?")[0] for call in aioclient_mock.mock_calls] == [PRODUCTION_IPV6_URL]
+    assert query(aioclient_mock, 0) == {"key": "k", "host": "nas-zuhause.ddnss.de"}

@@ -36,6 +36,17 @@
           "api_key": "Der Update-Key aus dem ddnss.de Control Center",
           "hosts": "Vollständige Hostnamen, durch Kommas getrennt, oder \"all\" für alle Hosts des Kontos"
         },
+        "sections": {
+          "advanced": {
+            "name": "Erweiterte Einstellungen",
+            "data": {
+              "api_domain": "API-Domain"
+            },
+            "data_description": {
+              "api_domain": "Für Tests vor und nach Migrationen. Bitte auf ddnss.de belassen."
+            }
+          }
+        },
         "title": "{name} neu konfigurieren"
       },
       "user": {
@@ -54,6 +65,17 @@
           "update_interval": "Minuten zwischen zwei Updates (mindestens 5)"
         },
         "description": "Hält Ihre ddnss.de-Hostnamen auf die Adresse dieses Home-Assistant-Anschlusses aktuell. Den Update-Key finden Sie im [ddnss.de Control Center]({url}).",
+        "sections": {
+          "advanced": {
+            "name": "Erweiterte Einstellungen",
+            "data": {
+              "api_domain": "API-Domain"
+            },
+            "data_description": {
+              "api_domain": "Für Tests vor und nach Migrationen. Bitte auf ddnss.de belassen."
+            }
+          }
+        },
         "title": "ddnss.de verbinden"
       }
     }

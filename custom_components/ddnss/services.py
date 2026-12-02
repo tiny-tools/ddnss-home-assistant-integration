@@ -33,7 +33,7 @@ from .const import (
     SERVICE_SET_TXT,
     SERVICE_UPDATE,
 )
-from .coordinator import DdnssConfigEntry, async_throttled_update, blocked_for, enabled_families
+from .coordinator import DdnssConfigEntry, async_throttled_update, blocked_for, enabled_families, entry_api_domain
 
 _TARGET_FIELDS = {
     probatio.Optional(ATTR_CONFIG_ENTRY_ID): cv.string,
@@ -164,6 +164,7 @@ async def _async_txt_request(
             family=enabled_families(entry)[0],
             txt=txt,
             clear_txt=clear_txt,
+            api_domain=entry_api_domain(entry),
         )
     except DdnssAuthError as err:
         entry.async_start_reauth(call.hass)

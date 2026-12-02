@@ -48,14 +48,16 @@ Settings → Devices & services → "Add integration" → "ddnss.de".
 | Update IPv4 | Sets the A record to the public IPv4 address of the connection (default: on). |
 | Update IPv6 | Sets the AAAA record to the IPv6 address Home Assistant uses for outgoing connections (default: on). |
 | Update interval | Minutes between two updates, 5 to 1440 (default: 5). |
+| Advanced settings → API domain | For testing before and after migrations; leave at `ddnss.de`. Only `ddnss.de` (default), `ddnss-production.de` and `ddnss-staging.de` can be selected. |
 
 Setup sends one real update and shows an error if the key or a host name is wrong. One update key can be set up
-once. IPv4, IPv6 and the interval can be changed later under "Configure"; key and host names under
-"Reconfigure".
+once per API domain. IPv4, IPv6 and the interval can be changed later under "Configure"; key, host names and API
+domain under "Reconfigure".
 
 ## How it works
 
-- IPv4 goes to `https://ip4.ddnss.de/upd.php`, IPv6 to `https://ip6.ddnss.de/upd.php`. The integration sends no
+- IPv4 goes to `https://ip4.ddnss.de/upd.php`, IPv6 to `https://ip6.ddnss.de/upd.php` (with another API domain
+  `https://ip4.<domain>/upd.php` and `https://ip6.<domain>/upd.php`). The integration sends no
   address: ddnss.de takes the sender address of the request, so the A record gets the public IPv4 address of your
   router and the AAAA record the IPv6 address of the Home Assistant host. Unchanged addresses do not change any
   record.
@@ -188,6 +190,8 @@ Einstellungen → Geräte & Dienste → "Integration hinzufügen" → "ddnss.de"
   Hosts des Kontos.
 - **IPv4 / IPv6 aktualisieren:** welche Records gesetzt werden (Standard: beide).
 - **Update-Intervall:** Minuten zwischen zwei Updates, mindestens 5 (Standard: 5).
+- **Erweiterte Einstellungen → API-Domain:** für Tests vor und nach Migrationen; bitte auf `ddnss.de` belassen.
+  Wählbar sind nur `ddnss.de` (Standard), `ddnss-production.de` und `ddnss-staging.de`.
 
 Bei der Einrichtung sendet die Integration ein echtes Update und zeigt einen Fehler, wenn der Update-Key nicht
 stimmt oder einer der Hostnamen nicht zum Konto gehört.

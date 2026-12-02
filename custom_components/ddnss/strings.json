@@ -36,6 +36,17 @@
           "api_key": "The update key from the ddnss.de Control Center",
           "hosts": "Full host names separated by commas, or \"all\" for all hosts of the account"
         },
+        "sections": {
+          "advanced": {
+            "name": "Advanced settings",
+            "data": {
+              "api_domain": "API domain"
+            },
+            "data_description": {
+              "api_domain": "For testing before and after migrations. Leave at ddnss.de."
+            }
+          }
+        },
         "title": "Reconfigure {name}"
       },
       "user": {
@@ -54,6 +65,17 @@
           "update_interval": "Minutes between two updates (at least 5)"
         },
         "description": "Keeps your ddnss.de host names pointed at this Home Assistant connection. You find the update key in the [ddnss.de Control Center]({url}).",
+        "sections": {
+          "advanced": {
+            "name": "Advanced settings",
+            "data": {
+              "api_domain": "API domain"
+            },
+            "data_description": {
+              "api_domain": "For testing before and after migrations. Leave at ddnss.de."
+            }
+          }
+        },
         "title": "Connect ddnss.de"
       }
     }

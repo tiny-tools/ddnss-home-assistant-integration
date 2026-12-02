@@ -170,3 +170,4 @@ async def test_diagnostics(hass: HomeAssistant, loaded: MockConfigEntry) -> None
     assert loaded.unique_id not in text
     assert diagnostics["entry"]["data"]["api_key"] == "**REDACTED**"
     assert diagnostics["families"]["ipv4"]["result"] == "good"
+    assert diagnostics["api_domain"] == "ddnss.de"

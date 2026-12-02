@@ -19,6 +19,9 @@ TEST_HOST = "nas-zuhause.ddnss.de"
 IPV4_URL = "https://ip4.ddnss.de/upd.php"
 IPV6_URL = "https://ip6.ddnss.de/upd.php"
 MAIN_URL = "https://ddnss.de/upd.php"
+# The rebuilt service under its temporary production domain (advanced setting "API domain").
+PRODUCTION_IPV4_URL = "https://ip4.ddnss-production.de/upd.php"
+PRODUCTION_IPV6_URL = "https://ip6.ddnss-production.de/upd.php"
 
 # Shape of the legacy answers (packages/update-api/src/legacy-format.ts in the ddnss.de repository).
 _PAGE = (
