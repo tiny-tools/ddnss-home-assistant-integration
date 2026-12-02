@@ -1,0 +1,36 @@
+update:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: ddnss
+set_txt:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: ddnss
+    hostname:
+      required: false
+      example: "nas-zuhause.ddnss.de"
+      selector:
+        text:
+    txt:
+      required: true
+      example: "gfj9Xq...Rg85nM"
+      selector:
+        text:
+clear_txt:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: ddnss
+    hostname:
+      required: false
+      example: "nas-zuhause.ddnss.de"
+      selector:
+        text:

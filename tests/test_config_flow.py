@@ -1,0 +1,218 @@
+"""Tests for the ddnss.de config flow."""
+
+from __future__ import annotations
+
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+
+from custom_components.ddnss.config_flow import key_unique_id
+from custom_components.ddnss.const import DOMAIN
+from homeassistant.config_entries import SOURCE_USER
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
+
+from .conftest import IPV4_URL, IPV6_URL, TEST_HOST, TEST_KEY, error, flooding, good, query
+
+USER_INPUT = {
+    "api_key": f" {TEST_KEY} ",
+    "hosts": "NAS-zuhause.ddnss.de",
+    "ipv4": True,
+    "ipv6": True,
+    "update_interval": 10,
+}
+
+
+async def _start(hass: HomeAssistant) -> str:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    return result["flow_id"]
+
+
+async def test_user_flow(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """A valid key and host create an entry after one real update over IPv4."""
+    aioclient_mock.get(IPV4_URL, **good())
+    aioclient_mock.get(IPV6_URL, **good())
+    flow_id = await _start(hass)
+
+    result = await hass.config_entries.flow.async_configure(flow_id, USER_INPUT)
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == TEST_HOST
+    assert result["data"] == {"api_key": TEST_KEY, "hosts": TEST_HOST}
+    assert result["options"] == {"ipv4": True, "ipv6": True, "update_interval": 10}
+    entry = result["result"]
+    assert entry.unique_id == key_unique_id(TEST_KEY)
+    assert TEST_KEY not in entry.unique_id
+    # Flow test (IPv4) plus the first refresh (IPv4 and IPv6).
+    assert [str(call[1]).split("?")[0] for call in aioclient_mock.mock_calls] == [IPV4_URL, IPV4_URL, IPV6_URL]
+    assert query(aioclient_mock, 0) == {"key": TEST_KEY, "host": TEST_HOST}
+
+
+async def test_user_flow_ipv6_only(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """With IPv4 disabled the test update goes over IPv6."""
+    aioclient_mock.get(IPV6_URL, **good())
+    flow_id = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(flow_id, {**USER_INPUT, "ipv4": False})
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert all(str(call[1]).startswith(IPV6_URL) for call in aioclient_mock.mock_calls)
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        (error("badauth"), "invalid_auth"),
+        (error("nohost"), "unknown_host"),
+        (error("notfqdn"), "invalid_hostname"),
+        (flooding(), "blocked"),
+        ({"status": 500, "text": "911"}, "update_failed"),
+    ],
+)
+async def test_user_flow_errors(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, answer: dict, expected: str
+) -> None:
+    """Server answers map to form errors, and the flow can recover."""
+    aioclient_mock.get(IPV4_URL, **answer)
+    flow_id = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(flow_id, USER_INPUT)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": expected}
+
+
+async def test_user_flow_cannot_connect(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """A connection error shows cannot_connect; a retry succeeds."""
+    aioclient_mock.get(IPV4_URL, exc=TimeoutError())
+    flow_id = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(flow_id, USER_INPUT)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(IPV4_URL, **good())
+    aioclient_mock.get(IPV6_URL, **good())
+    result = await hass.config_entries.flow.async_configure(flow_id, USER_INPUT)
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_user_flow_local_validation(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """Invalid host names and disabling both families fail without a request."""
+    flow_id = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(flow_id, {**USER_INPUT, "hosts": "nas-zuhause"})
+    assert result["errors"] == {"hosts": "invalid_hostname"}
+    result = await hass.config_entries.flow.async_configure(flow_id, {**USER_INPUT, "ipv4": False, "ipv6": False})
+    assert result["errors"] == {"base": "no_family"}
+    assert aioclient_mock.call_count == 0
+
+
+async def test_user_flow_already_configured(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """The same update key cannot be added twice."""
+    config_entry.add_to_hass(hass)
+    flow_id = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(flow_id, USER_INPUT)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert aioclient_mock.call_count == 0
+
+
+async def test_reauth(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry) -> None:
+    """A rejected key starts reauth; a new key is validated and stored with a new unique id."""
+    aioclient_mock.get(IPV4_URL, **error("badauth"))
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    flows = hass.config_entries.flow.async_progress()
+    assert len(flows) == 1
+    assert flows[0]["step_id"] == "reauth_confirm"
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(IPV4_URL, **good())
+    aioclient_mock.get(IPV6_URL, **good())
+    result = await hass.config_entries.flow.async_configure(flows[0]["flow_id"], {"api_key": "fedcba9876543210"})
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert config_entry.data["api_key"] == "fedcba9876543210"
+    assert config_entry.unique_id == key_unique_id("fedcba9876543210")
+
+
+async def test_reconfigure(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Reconfigure changes the host list."""
+    aioclient_mock.get(IPV4_URL, **good())
+    aioclient_mock.get(IPV6_URL, **good())
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await config_entry.start_reconfigure_flow(hass)
+    assert result["step_id"] == "reconfigure"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"api_key": TEST_KEY, "hosts": "all"})
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert config_entry.data["hosts"] == "all"
+    assert config_entry.title == "ddnss.de"
+
+
+async def test_options(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry) -> None:
+    """The options flow changes families and interval and rejects disabling both."""
+    aioclient_mock.get(IPV4_URL, **good())
+    aioclient_mock.get(IPV6_URL, **good())
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"ipv4": False, "ipv6": False, "update_interval": 5}
+    )
+    assert result["errors"] == {"base": "no_family"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"ipv4": True, "ipv6": False, "update_interval": 30}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert config_entry.options == {"ipv4": True, "ipv6": False, "update_interval": 30}
+    assert config_entry.runtime_data.families == ["ipv4"]
+
+
+async def test_user_flow_partial_host(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """A list where only some names belong to the account answers good with a smaller count: a form error."""
+    aioclient_mock.get(IPV4_URL, **good(1))
+    flow_id = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {**USER_INPUT, "hosts": "nas-zuhause.ddnss.de,nsa-zuhause.ddnss.de"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "partial_host"}
+
+
+async def test_options_removes_disabled_family_sensor(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Turning IPv6 off removes its result sensor from the registry instead of leaving an orphan."""
+    aioclient_mock.get(IPV4_URL, **good())
+    aioclient_mock.get(IPV6_URL, **good())
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    entity_id = "sensor.nas_zuhause_ddnss_de_ipv6_update_result"
+    assert registry.async_get(entity_id) is not None
+
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {"ipv4": True, "ipv6": False, "update_interval": 5}
+    )
+    await hass.async_block_till_done()
+    assert registry.async_get(entity_id) is None
+    assert registry.async_get("sensor.nas_zuhause_ddnss_de_ipv4_update_result") is not None

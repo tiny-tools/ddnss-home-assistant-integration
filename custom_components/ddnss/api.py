@@ -1,0 +1,178 @@
+"""Client for the ddnss.de update API (upd.php).
+
+This module only depends on aiohttp so it can later move into a separate library.
+
+Protocol summary (the server answers byte-for-byte like the legacy ddnss.de system):
+
+- ``GET /upd.php?key=<update key>&host=<fqdn[,fqdn]|all>`` updates the address records of the hosts. Without
+  ``ip``/``ip6`` the server uses the sender address of the request, for its own address family only. That is why
+  IPv4 goes to ``ip4.ddnss.de`` (A record only) and IPv6 to ``ip6.ddnss.de`` (AAAA record only).
+- ``txtm=1&txt=<value>`` replaces all TXT records of the hosts (also published at ``_acme-challenge.<host>``),
+  ``txtm=2`` deletes them. These requests update the address of the sender as well.
+- Success: HTTP 200, header ``DDNSS-Response: good`` and ``Updated N hostname.`` in the HTML body. Unchanged
+  addresses answer the same way. N counts only the hosts that were found and updated: a list with one unknown
+  name still answers ``good``, so the client compares N with the number of requested names.
+- Errors: HTTP 200 with ``- badauth :``, ``- notfqdn :``, ``- nohost :`` or ``- badysys :`` lines in the body;
+  ``DDNSS-Response`` carries the last error except ``nohost``. HTTP 503 means the client address is blocked for a
+  short time (anti-flooding), the daily update limit of the account is reached, or the account is suspended.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+import re
+from typing import Literal
+
+from aiohttp import ClientError, ClientSession, ClientSSLError, ClientTimeout
+
+type AddressFamily = Literal["ipv4", "ipv6"]
+
+UPDATE_URLS: dict[AddressFamily | None, str] = {
+    "ipv4": "https://ip4.ddnss.de/upd.php",
+    "ipv6": "https://ip6.ddnss.de/upd.php",
+    None: "https://ddnss.de/upd.php",
+}
+
+REQUEST_TIMEOUT = ClientTimeout(total=20)
+
+HOST_ALL = "all"
+
+_UPDATED_RE = re.compile(r"Updated (\d+) hostname")
+_ERROR_RE = re.compile(r"- (badauth|notfqdn|nohost|badysys) :")
+# What ddnss.de accepts as TXT value (packages/core/src/validation.ts, txtValue): printable ASCII, at most 255.
+_TXT_RE = re.compile(r"^[\x20-\x7e]{1,255}$")
+# A host label as ddnss.de accepts it, followed by at least one more label (the zone).
+_HOSTNAME_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
+
+
+class DdnssError(Exception):
+    """Base error of the ddnss.de client. Messages never contain the update key."""
+
+
+class DdnssConnectionError(DdnssError):
+    """The server could not be reached or did not answer in time."""
+
+
+class DdnssCertificateError(DdnssConnectionError):
+    """The TLS certificate of the server could not be verified."""
+
+
+class DdnssAuthError(DdnssError):
+    """The update key was rejected (badauth)."""
+
+
+class DdnssInvalidHostnameError(DdnssError):
+    """The host parameter is missing or invalid (notfqdn)."""
+
+
+class DdnssUnknownHostError(DdnssError):
+    """None of the hosts belongs to the account of the update key (nohost)."""
+
+
+class DdnssPartialUpdateError(DdnssError):
+    """Only some of the requested hosts were updated: the others are unknown or not covered by the key."""
+
+    def __init__(self, updated: int, requested: int) -> None:
+        """Remember the counts."""
+        super().__init__(f"Only {updated} of {requested} hosts were updated")
+        self.updated = updated
+        self.requested = requested
+
+
+class DdnssBlockedError(DdnssError):
+    """HTTP 503: anti-flooding block, daily update limit or suspended account."""
+
+
+class DdnssResponseError(DdnssError):
+    """Any other answer the client does not understand (for example HTTP 500 "911")."""
+
+
+@dataclass(frozen=True, slots=True)
+class UpdateResult:
+    """Result of a successful update request."""
+
+    updated_hosts: int
+    """The N of "Updated N hostname.": the number of hosts of the account the request matched."""
+
+
+def normalize_hosts(value: str) -> str:
+    """Normalize a comma-separated host list ("all" or FQDNs). Raise ValueError if a name is invalid."""
+    hosts = [part.strip().lower().rstrip(".") for part in value.split(",")]
+    hosts = list(dict.fromkeys(h for h in hosts if h))
+    if not hosts:
+        raise ValueError("no host given")
+    if HOST_ALL in hosts:
+        return HOST_ALL
+    for host in hosts:
+        if not _HOSTNAME_RE.match(host):
+            raise ValueError("invalid host name")
+    return ",".join(hosts)
+
+
+def is_valid_txt(value: str) -> bool:
+    """Whether ddnss.de accepts the value as TXT record (non-empty, printable ASCII, at most 255 characters)."""
+    return _TXT_RE.match(value) is not None
+
+
+def parse_response(status: int, headers: Mapping[str, str], body: str) -> UpdateResult:
+    """Map an upd.php answer to a result or raise the matching error."""
+    if status == 503:
+        raise DdnssBlockedError("ddnss.de refused the request (HTTP 503: flooding, daily limit or suspended)")
+    if status != 200:
+        raise DdnssResponseError(f"Unexpected HTTP status {status}")
+    errors = set(_ERROR_RE.findall(body))
+    header = (headers.get("DDNSS-Response") or headers.get("ddnss-response") or "").strip().lower()
+    if "badauth" in errors or header == "badauth":
+        raise DdnssAuthError("The update key was rejected (badauth)")
+    if "notfqdn" in errors or header == "notfqdn":
+        raise DdnssInvalidHostnameError("The host name is missing or invalid (notfqdn)")
+    if "nohost" in errors:
+        raise DdnssUnknownHostError("The host does not exist in this account (nohost)")
+    if errors or (header and header != "good"):
+        raise DdnssResponseError("Unexpected error answer")
+    match = _UPDATED_RE.search(body)
+    if header != "good" or match is None:
+        raise DdnssResponseError("Unexpected answer")
+    return UpdateResult(updated_hosts=int(match.group(1)))
+
+
+async def async_update(
+    session: ClientSession,
+    key: str,
+    hosts: str,
+    *,
+    family: AddressFamily | None,
+    txt: str | None = None,
+    clear_txt: bool = False,
+) -> UpdateResult:
+    """Send one upd.php request.
+
+    ``family`` picks the endpoint and with it the address family the server takes from the sender address
+    (``None`` uses ddnss.de, which answers on both families). ``txt`` sets the TXT record (``txtm=1``),
+    ``clear_txt`` deletes it (``txtm=2``). For an explicit host list, an answer that updated fewer hosts than
+    requested raises DdnssPartialUpdateError.
+    """
+    params = {"key": key, "host": hosts}
+    if clear_txt:
+        params["txtm"] = "2"
+    elif txt is not None:
+        params["txtm"] = "1"
+        params["txt"] = txt
+    try:
+        async with session.get(
+            UPDATE_URLS[family], params=params, timeout=REQUEST_TIMEOUT, allow_redirects=False
+        ) as resp:
+            body = await resp.text(errors="replace")
+            result = parse_response(resp.status, resp.headers, body)
+    except ClientSSLError as err:
+        # Certificate or TLS handshake problem: not a routing problem of the address family.
+        host = UPDATE_URLS[family].split("/")[2]
+        raise DdnssCertificateError(f"TLS certificate of {host} not accepted ({type(err).__name__})") from None
+    except (ClientError, TimeoutError) as err:
+        # Never chain or format the aiohttp error itself: some of them carry the request URL with the key.
+        host = UPDATE_URLS[family].split("/")[2]
+        raise DdnssConnectionError(f"Cannot reach {host} ({type(err).__name__})") from None
+    if hosts != HOST_ALL and result.updated_hosts < (requested := len(hosts.split(","))):
+        raise DdnssPartialUpdateError(result.updated_hosts, requested)
+    return result

@@ -1,0 +1,222 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "This update key is already configured",
+      "reauth_successful": "The update key was updated",
+      "reconfigure_successful": "The settings were updated"
+    },
+    "error": {
+      "blocked": "ddnss.de has blocked requests from this address for a short time, or the daily update limit of the account is reached. Please try again in a few minutes.",
+      "cannot_connect": "Failed to connect to ddnss.de",
+      "invalid_auth": "The update key is invalid",
+      "invalid_hostname": "Please enter full host names such as nas-zuhause.ddnss.de, separated by commas, or \"all\"",
+      "no_family": "Please enable at least one of IPv4 and IPv6",
+      "partial_host": "Some of the host names do not belong to the account of this update key. Please check the spelling and the zone of each host name.",
+      "unknown": "Unexpected error",
+      "unknown_host": "None of the hosts belongs to the account of this update key",
+      "update_failed": "ddnss.de rejected the update"
+    },
+    "step": {
+      "reauth_confirm": {
+        "data": {
+          "api_key": "Update key"
+        },
+        "data_description": {
+          "api_key": "The update key from the ddnss.de Control Center"
+        },
+        "description": "ddnss.de rejected the update key for {name}. Please enter the current update key from the [ddnss.de Control Center]({url}).",
+        "title": "Update key rejected"
+      },
+      "reconfigure": {
+        "data": {
+          "api_key": "Update key",
+          "hosts": "Host names"
+        },
+        "data_description": {
+          "api_key": "The update key from the ddnss.de Control Center",
+          "hosts": "Full host names separated by commas, or \"all\" for all hosts of the account"
+        },
+        "title": "Reconfigure {name}"
+      },
+      "user": {
+        "data": {
+          "api_key": "Update key",
+          "hosts": "Host names",
+          "ipv4": "Update IPv4 (A record)",
+          "ipv6": "Update IPv6 (AAAA record)",
+          "update_interval": "Update interval"
+        },
+        "data_description": {
+          "api_key": "The update key from the ddnss.de Control Center",
+          "hosts": "Full host names separated by commas, for example nas-zuhause.ddnss.de, or \"all\" for all hosts of the account",
+          "ipv4": "Sets the public IPv4 address of this Home Assistant connection",
+          "ipv6": "Sets the IPv6 address Home Assistant uses for outgoing connections. Home Assistant needs IPv6 connectivity for this.",
+          "update_interval": "Minutes between two updates (at least 5)"
+        },
+        "description": "Keeps your ddnss.de host names pointed at this Home Assistant connection. You find the update key in the [ddnss.de Control Center]({url}).",
+        "title": "Connect ddnss.de"
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "no_family": "Please enable at least one of IPv4 and IPv6"
+    },
+    "step": {
+      "init": {
+        "data": {
+          "ipv4": "Update IPv4 (A record)",
+          "ipv6": "Update IPv6 (AAAA record)",
+          "update_interval": "Update interval"
+        },
+        "data_description": {
+          "ipv4": "Sets the public IPv4 address of this Home Assistant connection",
+          "ipv6": "Sets the IPv6 address Home Assistant uses for outgoing connections. Home Assistant needs IPv6 connectivity for this.",
+          "update_interval": "Minutes between two updates (at least 5)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "update_problem": {
+        "name": "Update problem"
+      }
+    },
+    "sensor": {
+      "ipv4_result": {
+        "name": "IPv4 update result",
+        "state": {
+          "badauth": "Update key invalid",
+          "blocked": "Temporarily blocked",
+          "connection_error": "Connection error",
+          "error": "Error",
+          "good": "Updated",
+          "nohost": "Unknown host",
+          "notfqdn": "Invalid host name",
+          "partial": "Some hosts unknown"
+        },
+        "state_attributes": {
+          "last_attempt": {
+            "name": "Last attempt"
+          },
+          "last_success": {
+            "name": "Last success"
+          },
+          "updated_hosts": {
+            "name": "Updated hosts"
+          }
+        }
+      },
+      "ipv6_result": {
+        "name": "IPv6 update result",
+        "state": {
+          "badauth": "Update key invalid",
+          "blocked": "Temporarily blocked",
+          "connection_error": "Connection error",
+          "error": "Error",
+          "good": "Updated",
+          "nohost": "Unknown host",
+          "notfqdn": "Invalid host name",
+          "partial": "Some hosts unknown"
+        },
+        "state_attributes": {
+          "last_attempt": {
+            "name": "Last attempt"
+          },
+          "last_success": {
+            "name": "Last success"
+          },
+          "updated_hosts": {
+            "name": "Updated hosts"
+          }
+        }
+      },
+      "last_update": {
+        "name": "Last update"
+      }
+    }
+  },
+  "exceptions": {
+    "blocked": {
+      "message": "ddnss.de has blocked updates for {hosts} for a short time (too many requests, daily update limit reached or account suspended)"
+    },
+    "connection_error": {
+      "message": "Updating {hosts} on ddnss.de failed due to a connection error"
+    },
+    "entry_not_found": {
+      "message": "No ddnss.de entry covers the host name {hostname}"
+    },
+    "entry_or_hostname_required": {
+      "message": "Please select a ddnss.de entry or enter a host name"
+    },
+    "host_not_in_entry": {
+      "message": "The entry {entry} does not cover the host name {hostname}"
+    },
+    "hostname_required": {
+      "message": "The entry {entry} covers several hosts. Please enter the host name whose TXT record is changed."
+    },
+    "invalid_auth": {
+      "message": "ddnss.de rejected the update key for {hosts}"
+    },
+    "invalid_hostname": {
+      "message": "The host name {hosts} is invalid"
+    },
+    "invalid_txt": {
+      "message": "The TXT value must have 1 to 255 characters and contain only printable ASCII characters (no umlauts, no line breaks)"
+    },
+    "partial_update": {
+      "message": "Only {updated} of {requested} hosts in {hosts} were updated. Check that every host name belongs to the account of the update key."
+    },
+    "unknown_host": {
+      "message": "None of the hosts {hosts} belongs to the account of the update key"
+    },
+    "update_failed": {
+      "message": "Updating {hosts} on ddnss.de failed"
+    }
+  },
+  "services": {
+    "clear_txt": {
+      "description": "Deletes the TXT record of a ddnss.de host, for example after a Let's Encrypt DNS-01 challenge. The request also updates the address of the host.",
+      "fields": {
+        "config_entry_id": {
+          "description": "The ddnss.de entry whose update key is used. Optional if a host name is given.",
+          "name": "Entry"
+        },
+        "hostname": {
+          "description": "The host whose TXT record is deleted. Required unless the entry covers exactly one host.",
+          "name": "Host name"
+        }
+      },
+      "name": "Delete TXT record"
+    },
+    "set_txt": {
+      "description": "Sets the TXT record of a ddnss.de host, for example for a Let's Encrypt DNS-01 challenge. ddnss.de keeps one TXT value per host, replaces any earlier value and also publishes it at _acme-challenge.<host>. The request also updates the address of the host.",
+      "fields": {
+        "config_entry_id": {
+          "description": "The ddnss.de entry whose update key is used. Optional if a host name is given.",
+          "name": "Entry"
+        },
+        "hostname": {
+          "description": "The host whose TXT record is set. Required unless the entry covers exactly one host.",
+          "name": "Host name"
+        },
+        "txt": {
+          "description": "The new TXT value: 1 to 255 printable ASCII characters.",
+          "name": "TXT value"
+        }
+      },
+      "name": "Set TXT record"
+    },
+    "update": {
+      "description": "Updates the addresses of the host names now instead of waiting for the next interval.",
+      "fields": {
+        "config_entry_id": {
+          "description": "The ddnss.de entry to update.",
+          "name": "Entry"
+        }
+      },
+      "name": "Update now"
+    }
+  }
+}

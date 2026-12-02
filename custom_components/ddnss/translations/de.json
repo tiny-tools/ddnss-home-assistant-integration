@@ -1,0 +1,222 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Dieser Update-Key ist bereits eingerichtet",
+      "reauth_successful": "Der Update-Key wurde aktualisiert",
+      "reconfigure_successful": "Die Einstellungen wurden aktualisiert"
+    },
+    "error": {
+      "blocked": "ddnss.de hat Anfragen von dieser Adresse für kurze Zeit gesperrt, oder das tägliche Update-Limit des Kontos ist erreicht. Bitte versuchen Sie es in einigen Minuten erneut.",
+      "cannot_connect": "Keine Verbindung zu ddnss.de",
+      "invalid_auth": "Der Update-Key ist ungültig",
+      "invalid_hostname": "Bitte geben Sie vollständige Hostnamen wie nas-zuhause.ddnss.de ein, durch Kommas getrennt, oder \"all\"",
+      "no_family": "Bitte aktivieren Sie mindestens IPv4 oder IPv6",
+      "partial_host": "Einige der Hostnamen gehören nicht zum Konto dieses Update-Keys. Bitte prüfen Sie Schreibweise und Zone jedes Hostnamens.",
+      "unknown": "Unerwarteter Fehler",
+      "unknown_host": "Keiner der Hosts gehört zum Konto dieses Update-Keys",
+      "update_failed": "ddnss.de hat das Update abgelehnt"
+    },
+    "step": {
+      "reauth_confirm": {
+        "data": {
+          "api_key": "Update-Key"
+        },
+        "data_description": {
+          "api_key": "Der Update-Key aus dem ddnss.de Control Center"
+        },
+        "description": "ddnss.de hat den Update-Key für {name} abgelehnt. Bitte geben Sie den aktuellen Update-Key aus dem [ddnss.de Control Center]({url}) ein.",
+        "title": "Update-Key abgelehnt"
+      },
+      "reconfigure": {
+        "data": {
+          "api_key": "Update-Key",
+          "hosts": "Hostnamen"
+        },
+        "data_description": {
+          "api_key": "Der Update-Key aus dem ddnss.de Control Center",
+          "hosts": "Vollständige Hostnamen, durch Kommas getrennt, oder \"all\" für alle Hosts des Kontos"
+        },
+        "title": "{name} neu konfigurieren"
+      },
+      "user": {
+        "data": {
+          "api_key": "Update-Key",
+          "hosts": "Hostnamen",
+          "ipv4": "IPv4 aktualisieren (A-Record)",
+          "ipv6": "IPv6 aktualisieren (AAAA-Record)",
+          "update_interval": "Update-Intervall"
+        },
+        "data_description": {
+          "api_key": "Der Update-Key aus dem ddnss.de Control Center",
+          "hosts": "Vollständige Hostnamen, durch Kommas getrennt, zum Beispiel nas-zuhause.ddnss.de, oder \"all\" für alle Hosts des Kontos",
+          "ipv4": "Setzt die öffentliche IPv4-Adresse dieses Home-Assistant-Anschlusses",
+          "ipv6": "Setzt die IPv6-Adresse, die Home Assistant für ausgehende Verbindungen verwendet. Dafür braucht Home Assistant IPv6-Konnektivität.",
+          "update_interval": "Minuten zwischen zwei Updates (mindestens 5)"
+        },
+        "description": "Hält Ihre ddnss.de-Hostnamen auf die Adresse dieses Home-Assistant-Anschlusses aktuell. Den Update-Key finden Sie im [ddnss.de Control Center]({url}).",
+        "title": "ddnss.de verbinden"
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "no_family": "Bitte aktivieren Sie mindestens IPv4 oder IPv6"
+    },
+    "step": {
+      "init": {
+        "data": {
+          "ipv4": "IPv4 aktualisieren (A-Record)",
+          "ipv6": "IPv6 aktualisieren (AAAA-Record)",
+          "update_interval": "Update-Intervall"
+        },
+        "data_description": {
+          "ipv4": "Setzt die öffentliche IPv4-Adresse dieses Home-Assistant-Anschlusses",
+          "ipv6": "Setzt die IPv6-Adresse, die Home Assistant für ausgehende Verbindungen verwendet. Dafür braucht Home Assistant IPv6-Konnektivität.",
+          "update_interval": "Minuten zwischen zwei Updates (mindestens 5)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "update_problem": {
+        "name": "Update-Problem"
+      }
+    },
+    "sensor": {
+      "ipv4_result": {
+        "name": "IPv4-Update-Ergebnis",
+        "state": {
+          "badauth": "Update-Key ungültig",
+          "blocked": "Vorübergehend gesperrt",
+          "connection_error": "Verbindungsfehler",
+          "error": "Fehler",
+          "good": "Aktualisiert",
+          "nohost": "Unbekannter Host",
+          "notfqdn": "Ungültiger Hostname",
+          "partial": "Einige Hosts unbekannt"
+        },
+        "state_attributes": {
+          "last_attempt": {
+            "name": "Letzter Versuch"
+          },
+          "last_success": {
+            "name": "Letzter Erfolg"
+          },
+          "updated_hosts": {
+            "name": "Aktualisierte Hosts"
+          }
+        }
+      },
+      "ipv6_result": {
+        "name": "IPv6-Update-Ergebnis",
+        "state": {
+          "badauth": "Update-Key ungültig",
+          "blocked": "Vorübergehend gesperrt",
+          "connection_error": "Verbindungsfehler",
+          "error": "Fehler",
+          "good": "Aktualisiert",
+          "nohost": "Unbekannter Host",
+          "notfqdn": "Ungültiger Hostname",
+          "partial": "Einige Hosts unbekannt"
+        },
+        "state_attributes": {
+          "last_attempt": {
+            "name": "Letzter Versuch"
+          },
+          "last_success": {
+            "name": "Letzter Erfolg"
+          },
+          "updated_hosts": {
+            "name": "Aktualisierte Hosts"
+          }
+        }
+      },
+      "last_update": {
+        "name": "Letztes Update"
+      }
+    }
+  },
+  "exceptions": {
+    "blocked": {
+      "message": "ddnss.de hat Updates für {hosts} vorübergehend gesperrt (zu viele Anfragen, tägliches Update-Limit erreicht oder Konto gesperrt)"
+    },
+    "connection_error": {
+      "message": "Das Update von {hosts} bei ddnss.de ist wegen eines Verbindungsfehlers fehlgeschlagen"
+    },
+    "entry_not_found": {
+      "message": "Kein ddnss.de-Eintrag umfasst den Hostnamen {hostname}"
+    },
+    "entry_or_hostname_required": {
+      "message": "Bitte wählen Sie einen ddnss.de-Eintrag oder geben Sie einen Hostnamen ein"
+    },
+    "host_not_in_entry": {
+      "message": "Der Eintrag {entry} umfasst den Hostnamen {hostname} nicht"
+    },
+    "hostname_required": {
+      "message": "Der Eintrag {entry} umfasst mehrere Hosts. Bitte geben Sie den Hostnamen an, dessen TXT-Record geändert wird."
+    },
+    "invalid_auth": {
+      "message": "ddnss.de hat den Update-Key für {hosts} abgelehnt"
+    },
+    "invalid_hostname": {
+      "message": "Der Hostname {hosts} ist ungültig"
+    },
+    "invalid_txt": {
+      "message": "Der TXT-Wert muss 1 bis 255 Zeichen lang sein und darf nur druckbare ASCII-Zeichen enthalten (keine Umlaute, keine Zeilenumbrüche)"
+    },
+    "partial_update": {
+      "message": "Nur {updated} von {requested} Hosts in {hosts} wurden aktualisiert. Prüfen Sie, ob jeder Hostname zum Konto des Update-Keys gehört."
+    },
+    "unknown_host": {
+      "message": "Keiner der Hosts {hosts} gehört zum Konto des Update-Keys"
+    },
+    "update_failed": {
+      "message": "Das Update von {hosts} bei ddnss.de ist fehlgeschlagen"
+    }
+  },
+  "services": {
+    "clear_txt": {
+      "description": "Löscht den TXT-Record eines ddnss.de-Hosts, zum Beispiel nach einer DNS-01-Challenge von Let's Encrypt. Die Anfrage aktualisiert auch die Adresse des Hosts.",
+      "fields": {
+        "config_entry_id": {
+          "description": "Der ddnss.de-Eintrag, dessen Update-Key verwendet wird. Optional, wenn ein Hostname angegeben ist.",
+          "name": "Eintrag"
+        },
+        "hostname": {
+          "description": "Der Host, dessen TXT-Record gelöscht wird. Pflicht, außer der Eintrag umfasst genau einen Host.",
+          "name": "Hostname"
+        }
+      },
+      "name": "TXT-Record löschen"
+    },
+    "set_txt": {
+      "description": "Setzt den TXT-Record eines ddnss.de-Hosts, zum Beispiel für eine DNS-01-Challenge von Let's Encrypt. ddnss.de speichert einen TXT-Wert pro Host, ersetzt einen früheren Wert und veröffentlicht ihn auch unter _acme-challenge.<host>. Die Anfrage aktualisiert auch die Adresse des Hosts.",
+      "fields": {
+        "config_entry_id": {
+          "description": "Der ddnss.de-Eintrag, dessen Update-Key verwendet wird. Optional, wenn ein Hostname angegeben ist.",
+          "name": "Eintrag"
+        },
+        "hostname": {
+          "description": "Der Host, dessen TXT-Record gesetzt wird. Pflicht, außer der Eintrag umfasst genau einen Host.",
+          "name": "Hostname"
+        },
+        "txt": {
+          "description": "Der neue TXT-Wert: 1 bis 255 druckbare ASCII-Zeichen.",
+          "name": "TXT-Wert"
+        }
+      },
+      "name": "TXT-Record setzen"
+    },
+    "update": {
+      "description": "Aktualisiert die Adressen der Hostnamen sofort, statt auf das nächste Intervall zu warten.",
+      "fields": {
+        "config_entry_id": {
+          "description": "Der ddnss.de-Eintrag, der aktualisiert wird.",
+          "name": "Eintrag"
+        }
+      },
+      "name": "Jetzt aktualisieren"
+    }
+  }
+}

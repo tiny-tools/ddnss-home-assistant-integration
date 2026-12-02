@@ -1,0 +1,26 @@
+{
+  "entity": {
+    "sensor": {
+      "last_update": {
+        "default": "mdi:update"
+      },
+      "ipv4_result": {
+        "default": "mdi:ip-network-outline"
+      },
+      "ipv6_result": {
+        "default": "mdi:ip-network-outline"
+      }
+    }
+  },
+  "services": {
+    "update": {
+      "service": "mdi:refresh"
+    },
+    "set_txt": {
+      "service": "mdi:text-box-edit-outline"
+    },
+    "clear_txt": {
+      "service": "mdi:text-box-remove-outline"
+    }
+  }
+}
