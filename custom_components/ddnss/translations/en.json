@@ -213,7 +213,7 @@
       "name": "Delete TXT record"
     },
     "set_txt": {
-      "description": "Sets the TXT record of a ddnss.de host, for example for a Let's Encrypt DNS-01 challenge. ddnss.de keeps one TXT value per host, replaces any earlier value and also publishes it at _acme-challenge.<host>. The request also updates the address of the host.",
+      "description": "Sets the TXT record of a ddnss.de host, for example for a Let's Encrypt DNS-01 challenge. ddnss.de keeps one TXT value per host, replaces any earlier value and also publishes it at _acme-challenge below the host name. The request also updates the address of the host.",
       "fields": {
         "config_entry_id": {
           "description": "The ddnss.de entry whose update key is used. Optional if a host name is given.",

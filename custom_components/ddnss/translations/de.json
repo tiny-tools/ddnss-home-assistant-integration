@@ -213,7 +213,7 @@
       "name": "TXT-Record löschen"
     },
     "set_txt": {
-      "description": "Setzt den TXT-Record eines ddnss.de-Hosts, zum Beispiel für eine DNS-01-Challenge von Let's Encrypt. ddnss.de speichert einen TXT-Wert pro Host, ersetzt einen früheren Wert und veröffentlicht ihn auch unter _acme-challenge.<host>. Die Anfrage aktualisiert auch die Adresse des Hosts.",
+      "description": "Setzt den TXT-Record eines ddnss.de-Hosts, zum Beispiel für eine DNS-01-Challenge von Let's Encrypt. ddnss.de speichert einen TXT-Wert pro Host, ersetzt einen früheren Wert und veröffentlicht ihn auch unter _acme-challenge unterhalb des Hostnamens. Die Anfrage aktualisiert auch die Adresse des Hosts.",
       "fields": {
         "config_entry_id": {
           "description": "Der ddnss.de-Eintrag, dessen Update-Key verwendet wird. Optional, wenn ein Hostname angegeben ist.",
