@@ -10,6 +10,7 @@
       "cannot_connect": "Keine Verbindung zu ddnss.de",
       "invalid_auth": "Der Update-Key ist ungültig",
       "invalid_hostname": "Bitte geben Sie vollständige Hostnamen wie nas-zuhause.ddnss.de ein, durch Kommas getrennt, oder \"all\"",
+      "mixed_domains": "Die Hostnamen gehören zu verschiedenen API-Domains. Mit „Domain der Hostnamen verwenden“ müssen alle Hostnamen in ddnss.de-Zonen oder alle in derselben Testdomain liegen.",
       "no_family": "Bitte aktivieren Sie mindestens IPv4 oder IPv6",
       "partial_host": "Einige der Hostnamen gehören nicht zum Konto dieses Update-Keys. Bitte prüfen Sie Schreibweise und Zone jedes Hostnamens.",
       "unknown": "Unerwarteter Fehler",
@@ -40,10 +41,10 @@
           "advanced": {
             "name": "Erweiterte Einstellungen",
             "data": {
-              "api_domain": "API-Domain"
+              "api_domain": "API-Server"
             },
             "data_description": {
-              "api_domain": "Für Tests vor und nach Migrationen. Bitte auf ddnss.de belassen."
+              "api_domain": "Für Tests vor und nach Migrationen. Bitte auf ddnss.de belassen. „Domain der Hostnamen verwenden“ schickt Hosts in den Testdomains ddnss-production.de und ddnss-staging.de (auch tiefer, etwa nas.dyn.ddnss-staging.de) dorthin; alle anderen Hosts laufen weiter über ddnss.de."
             }
           }
         },
@@ -69,10 +70,10 @@
           "advanced": {
             "name": "Erweiterte Einstellungen",
             "data": {
-              "api_domain": "API-Domain"
+              "api_domain": "API-Server"
             },
             "data_description": {
-              "api_domain": "Für Tests vor und nach Migrationen. Bitte auf ddnss.de belassen."
+              "api_domain": "Für Tests vor und nach Migrationen. Bitte auf ddnss.de belassen. „Domain der Hostnamen verwenden“ schickt Hosts in den Testdomains ddnss-production.de und ddnss-staging.de (auch tiefer, etwa nas.dyn.ddnss-staging.de) dorthin; alle anderen Hosts laufen weiter über ddnss.de."
             }
           }
         },
@@ -187,6 +188,9 @@
     "invalid_txt": {
       "message": "Der TXT-Wert muss 1 bis 255 Zeichen lang sein und darf nur druckbare ASCII-Zeichen enthalten (keine Umlaute, keine Zeilenumbrüche)"
     },
+    "mixed_domains": {
+      "message": "Die Hostnamen des Eintrags {entry} gehören zu verschiedenen API-Domains. Bitte konfigurieren Sie den Eintrag neu, sodass alle Hostnamen in ddnss.de-Zonen oder alle in derselben Testdomain liegen."
+    },
     "partial_update": {
       "message": "Nur {updated} von {requested} Hosts in {hosts} wurden aktualisiert. Prüfen Sie, ob jeder Hostname zum Konto des Update-Keys gehört."
     },
@@ -195,6 +199,14 @@
     },
     "update_failed": {
       "message": "Das Update von {hosts} bei ddnss.de ist fehlgeschlagen"
+    }
+  },
+  "selector": {
+    "api_domain": {
+      "options": {
+        "default": "ddnss.de",
+        "host": "Domain der Hostnamen verwenden"
+      }
     }
   },
   "services": {

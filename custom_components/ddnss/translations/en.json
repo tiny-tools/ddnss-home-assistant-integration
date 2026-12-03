@@ -10,6 +10,7 @@
       "cannot_connect": "Failed to connect to ddnss.de",
       "invalid_auth": "The update key is invalid",
       "invalid_hostname": "Please enter full host names such as nas-zuhause.ddnss.de, separated by commas, or \"all\"",
+      "mixed_domains": "The host names belong to different API domains. With \"Use the domain of the host names\" all host names must be in ddnss.de zones or all in the same test domain.",
       "no_family": "Please enable at least one of IPv4 and IPv6",
       "partial_host": "Some of the host names do not belong to the account of this update key. Please check the spelling and the zone of each host name.",
       "unknown": "Unexpected error",
@@ -40,10 +41,10 @@
           "advanced": {
             "name": "Advanced settings",
             "data": {
-              "api_domain": "API domain"
+              "api_domain": "API server"
             },
             "data_description": {
-              "api_domain": "For testing before and after migrations. Leave at ddnss.de."
+              "api_domain": "For testing before and after migrations. Leave at ddnss.de. \"Use the domain of the host names\" sends hosts in the test domains ddnss-production.de and ddnss-staging.de (also deeper, such as nas.dyn.ddnss-staging.de) there; all other hosts keep going to ddnss.de."
             }
           }
         },
@@ -69,10 +70,10 @@
           "advanced": {
             "name": "Advanced settings",
             "data": {
-              "api_domain": "API domain"
+              "api_domain": "API server"
             },
             "data_description": {
-              "api_domain": "For testing before and after migrations. Leave at ddnss.de."
+              "api_domain": "For testing before and after migrations. Leave at ddnss.de. \"Use the domain of the host names\" sends hosts in the test domains ddnss-production.de and ddnss-staging.de (also deeper, such as nas.dyn.ddnss-staging.de) there; all other hosts keep going to ddnss.de."
             }
           }
         },
@@ -187,6 +188,9 @@
     "invalid_txt": {
       "message": "The TXT value must have 1 to 255 characters and contain only printable ASCII characters (no umlauts, no line breaks)"
     },
+    "mixed_domains": {
+      "message": "The host names of the entry {entry} belong to different API domains. Please reconfigure the entry so that all host names are in ddnss.de zones or all in the same test domain."
+    },
     "partial_update": {
       "message": "Only {updated} of {requested} hosts in {hosts} were updated. Check that every host name belongs to the account of the update key."
     },
@@ -195,6 +199,14 @@
     },
     "update_failed": {
       "message": "Updating {hosts} on ddnss.de failed"
+    }
+  },
+  "selector": {
+    "api_domain": {
+      "options": {
+        "default": "ddnss.de",
+        "host": "Use the domain of the host names"
+      }
     }
   },
   "services": {

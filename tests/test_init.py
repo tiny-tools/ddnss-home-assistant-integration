@@ -11,11 +11,22 @@ from freezegun.api import FrozenDateTimeFactory
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
+from custom_components.ddnss.config_flow import key_unique_id
 from custom_components.ddnss.const import DOMAIN
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 
-from .conftest import IPV4_URL, IPV6_URL, TEST_HOST, TEST_KEY, error, flooding, good
+from .conftest import (
+    IPV4_URL,
+    IPV6_URL,
+    PRODUCTION_IPV4_URL,
+    PRODUCTION_IPV6_URL,
+    TEST_HOST,
+    TEST_KEY,
+    error,
+    flooding,
+    good,
+)
 
 
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
@@ -202,3 +213,124 @@ async def test_ipv6_certificate_error_is_not_blamed_on_connectivity(
     assert caplog.text.count("TLS certificate of ip6.ddnss.de not accepted") == 1
     await config_entry.runtime_data.async_refresh()
     assert caplog.text.count("TLS certificate of ip6.ddnss.de not accepted") == 1
+
+
+async def test_migrate_test_domain_to_host(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """An entry from 0.1.0 with a test domain becomes "host" and keeps its domain, unique id and title."""
+    aioclient_mock.get(PRODUCTION_IPV4_URL, **good())
+    aioclient_mock.get(PRODUCTION_IPV6_URL, **good())
+    host = "nas.ddnss-production.de"
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=1,
+        minor_version=1,
+        title=f"{host} (ddnss-production.de)",
+        unique_id=key_unique_id(TEST_KEY, "ddnss-production.de"),
+        data={"api_key": TEST_KEY, "hosts": host, "api_domain": "ddnss-production.de"},
+        options={"ipv4": True, "ipv6": True, "update_interval": 5},
+    )
+    await _setup(hass, entry)
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.minor_version == 2
+    assert entry.data == {"api_key": TEST_KEY, "hosts": host, "api_domain": "host"}
+    assert entry.unique_id == key_unique_id(TEST_KEY, "ddnss-production.de")
+    assert entry.title == f"{host} (ddnss-production.de)"
+    assert _urls(aioclient_mock) == [PRODUCTION_IPV4_URL, PRODUCTION_IPV6_URL]
+
+
+async def test_migrate_test_domain_with_ddnss_de_hosts(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, caplog
+) -> None:
+    """A test domain with hosts in ddnss.de zones becomes "host", which now means ddnss.de: logged as a warning."""
+    aioclient_mock.get(IPV4_URL, **good())
+    aioclient_mock.get(IPV6_URL, **good())
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=1,
+        minor_version=1,
+        title=f"{TEST_HOST} (ddnss-staging.de)",
+        unique_id=key_unique_id(TEST_KEY, "ddnss-staging.de"),
+        data={"api_key": TEST_KEY, "hosts": TEST_HOST, "api_domain": "ddnss-staging.de"},
+        options={"ipv4": True, "ipv6": True, "update_interval": 5},
+    )
+    await _setup(hass, entry)
+
+    assert entry.data["api_domain"] == "host"
+    assert entry.unique_id == key_unique_id(TEST_KEY)
+    assert entry.title == TEST_HOST
+    assert "used the API domain ddnss-staging.de; its host names now go to ddnss.de" in caplog.text
+    assert _urls(aioclient_mock) == [IPV4_URL, IPV6_URL]
+
+
+async def test_migrate_regular_entry_keeps_title(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """An entry on ddnss.de only gets the new minor version; a title the user changed stays."""
+    aioclient_mock.get(IPV4_URL, **good())
+    aioclient_mock.get(IPV6_URL, **good())
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=1,
+        minor_version=1,
+        title="My router",
+        unique_id=key_unique_id(TEST_KEY),
+        data={"api_key": TEST_KEY, "hosts": TEST_HOST},
+        options={"ipv4": True, "ipv6": True, "update_interval": 5},
+    )
+    await _setup(hass, entry)
+
+    assert entry.minor_version == 2
+    assert entry.data == {"api_key": TEST_KEY, "hosts": TEST_HOST}
+    assert entry.title == "My router"
+    assert entry.unique_id == key_unique_id(TEST_KEY)
+
+
+async def test_migrate_collision_keeps_entry_unloaded(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry, caplog
+) -> None:
+    """A test-domain entry whose hosts now map to ddnss.de, where the same key exists, is not migrated."""
+    aioclient_mock.get(IPV4_URL, **good())
+    aioclient_mock.get(IPV6_URL, **good())
+    await _setup(hass, config_entry)
+    old = MockConfigEntry(
+        domain=DOMAIN,
+        version=1,
+        minor_version=1,
+        title=f"{TEST_HOST} (ddnss-production.de)",
+        unique_id=key_unique_id(TEST_KEY, "ddnss-production.de"),
+        data={"api_key": TEST_KEY, "hosts": TEST_HOST, "api_domain": "ddnss-production.de"},
+        options={"ipv4": True, "ipv6": True, "update_interval": 5},
+    )
+    aioclient_mock.clear_requests()
+    await _setup(hass, old)
+
+    assert old.state is ConfigEntryState.MIGRATION_ERROR
+    assert old.minor_version == 1
+    assert old.unique_id == key_unique_id(TEST_KEY, "ddnss-production.de")
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert "already uses the same update key" in caplog.text
+    assert aioclient_mock.call_count == 0
+
+
+async def test_migrate_mixed_hosts_needs_reconfigure(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, caplog
+) -> None:
+    """Host names from two API domains: migrated to "host", but setup refuses the entry and sends nothing."""
+    hosts = f"cam.ddnss-staging.de,{TEST_HOST}"
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=1,
+        minor_version=1,
+        title=f"{hosts} (ddnss-staging.de)",
+        unique_id=key_unique_id(TEST_KEY, "ddnss-staging.de"),
+        data={"api_key": TEST_KEY, "hosts": hosts, "api_domain": "ddnss-staging.de"},
+        options={"ipv4": True, "ipv6": True, "update_interval": 5},
+    )
+    await _setup(hass, entry)
+
+    assert entry.minor_version == 2
+    assert entry.data["api_domain"] == "host"
+    assert entry.unique_id == key_unique_id(TEST_KEY, "ddnss-staging.de")
+    assert entry.title == f"{hosts} (ddnss-staging.de)"
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert "belong to different API domains" in caplog.text
+    assert aioclient_mock.call_count == 0

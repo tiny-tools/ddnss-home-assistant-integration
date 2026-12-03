@@ -66,7 +66,7 @@ Settings → Devices & services → "Add integration" → "ddnss.de", or
 | Update IPv4 | Sets the A record to the public IPv4 address of the connection (default: on). |
 | Update IPv6 | Sets the AAAA record to the IPv6 address Home Assistant uses for outgoing connections (default: on). |
 | Update interval | Minutes between two updates, 5 to 1440 (default: 5). |
-| Advanced settings → API domain | For testing before and after migrations; leave at `ddnss.de`. Only `ddnss.de` (default), `ddnss-production.de` and `ddnss-staging.de` can be selected. |
+| Advanced settings → API server | For testing before and after migrations; leave at `ddnss.de`. Two choices: `ddnss.de` (default) or "Use the domain of the host names", which sends hosts in the test domains `ddnss-production.de` and `ddnss-staging.de`, at any depth (`nas.dyn.ddnss-staging.de`), to that domain and all other hosts to ddnss.de. All host names of an entry must then belong to the same domain. No other server can be chosen. Entries from version 0.1.0 with a test domain are switched to the second choice automatically. |
 
 Setup sends one real update and shows an error if the key or a host name is wrong. One update key can be set up
 once per API domain. IPv4, IPv6 and the interval can be changed later under "Configure"; key, host names and API

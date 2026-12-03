@@ -14,6 +14,9 @@ from custom_components.ddnss.api import (
     DdnssPartialUpdateError,
     DdnssResponseError,
     DdnssUnknownHostError,
+    MixedApiDomainsError,
+    api_domain_for,
+    api_domain_of_host,
     async_update,
     is_valid_txt,
     normalize_hosts,
@@ -102,6 +105,38 @@ def test_update_url() -> None:
     for bad in ("example.com", "evil.ddnss.de", "ddnss.de.example.com", ""):
         with pytest.raises(ValueError):
             update_url("ipv4", bad)
+
+
+@pytest.mark.parametrize(
+    ("host", "domain"),
+    [
+        ("nas.ddnss.de", "ddnss.de"),
+        ("nas.dyn.ddnss.de", "ddnss.de"),
+        ("nas.home-webserver.de", "ddnss.de"),
+        ("nas.ddnss-staging.de", "ddnss-staging.de"),
+        ("nas.dyn.ddnss-staging.de", "ddnss-staging.de"),
+        ("*.nas.dyn.ddnss-production.de", "ddnss-production.de"),
+        ("NAS.ddnss-staging.de.", "ddnss-staging.de"),
+        ("nas.myddnss-staging.de", "ddnss.de"),
+        ("nas.ddnss-staging.de.example.com", "ddnss.de"),
+    ],
+)
+def test_api_domain_of_host(host: str, domain: str) -> None:
+    """Test domains at any depth map to themselves, every other zone (and anything foreign) to ddnss.de."""
+    assert api_domain_of_host(host) == domain
+
+
+def test_api_domain_for() -> None:
+    """ddnss.de ignores the host names; "host" needs them in one API domain; other settings are refused."""
+    assert api_domain_for("ddnss.de", "nas.ddnss-staging.de") == "ddnss.de"
+    assert api_domain_for("host", "a.ddnss-staging.de,b.dyn.ddnss-staging.de") == "ddnss-staging.de"
+    assert api_domain_for("host", "a.ddnss.de,b.ddnss.ch") == "ddnss.de"
+    assert api_domain_for("host", "all") == "ddnss.de"
+    with pytest.raises(MixedApiDomainsError):
+        api_domain_for("host", "a.ddnss.de,b.ddnss-staging.de")
+    for bad in ("ddnss-production.de", "example.com", ""):
+        with pytest.raises(ValueError):
+            api_domain_for(bad, "a.ddnss-production.de")
 
 
 async def test_update_other_api_domain(aioclient_mock: AiohttpClientMocker) -> None:

@@ -30,6 +30,7 @@ from .api import (
     DdnssPartialUpdateError,
     DdnssUnknownHostError,
     UpdateResult,
+    api_domain_for,
     async_update,
 )
 from .const import (
@@ -159,9 +160,17 @@ class DdnssStatus:
         return max(times, default=None)
 
 
-def entry_api_domain(entry: ConfigEntry) -> str:
-    """API domain of an entry. Entries created without the advanced setting use ddnss.de."""
+def entry_api_server(entry: ConfigEntry) -> str:
+    """API server setting of an entry: ddnss.de (also without the advanced setting) or "host"."""
     return str(entry.data.get(CONF_API_DOMAIN, DEFAULT_API_DOMAIN))
+
+
+def entry_api_domain(entry: ConfigEntry) -> str:
+    """API domain the requests of an entry go to. Falls back to ddnss.de if the setting cannot be resolved."""
+    try:
+        return api_domain_for(entry_api_server(entry), entry.data[CONF_HOSTS])
+    except ValueError:
+        return DEFAULT_API_DOMAIN
 
 
 def enabled_families(entry: ConfigEntry) -> list[AddressFamily]:

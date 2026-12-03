@@ -9,7 +9,7 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
 
-from .coordinator import DdnssConfigEntry, blocked_for, entry_api_domain
+from .coordinator import DdnssConfigEntry, blocked_for, entry_api_domain, entry_api_server
 
 TO_REDACT = {CONF_API_KEY, "unique_id"}
 
@@ -20,6 +20,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: DdnssCo
     blocked = blocked_for(hass)
     return {
         "entry": async_redact_data(entry.as_dict(), TO_REDACT),
+        "api_server": entry_api_server(entry),
         "api_domain": entry_api_domain(entry),
         "last_update_success": coordinator.last_update_success,
         "last_exception": repr(coordinator.last_exception) if coordinator.last_exception else None,

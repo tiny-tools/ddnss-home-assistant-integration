@@ -27,7 +27,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .api import (
-    API_DOMAINS,
+    API_SERVER_HOST,
     DEFAULT_API_DOMAIN,
     HOST_ALL,
     DdnssAuthError,
@@ -37,6 +37,8 @@ from .api import (
     DdnssInvalidHostnameError,
     DdnssPartialUpdateError,
     DdnssUnknownHostError,
+    MixedApiDomainsError,
+    api_domain_for,
     normalize_hosts,
 )
 from .const import (
@@ -54,7 +56,7 @@ from .const import (
     MAX_UPDATE_INTERVAL,
     MIN_UPDATE_INTERVAL,
 )
-from .coordinator import async_throttled_update, entry_api_domain
+from .coordinator import async_throttled_update, entry_api_server
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,14 +72,22 @@ INTERVAL_SELECTOR = NumberSelector(
     )
 )
 
-# A fixed list, never free text: the update key must not be sent to any other server.
-API_DOMAIN_SELECTOR = SelectSelector(SelectSelectorConfig(options=list(API_DOMAINS), mode=SelectSelectorMode.DROPDOWN))
-# A collapsed section: the API domain is only for tests before and after migrations. Home Assistant no longer has
+# Two fixed choices, never free text: ddnss.de, or "host", which maps the host names to ddnss.de or one of its test
+# domains (api.api_domain_for). The update key must not be sent to any other server. The form values are slugs,
+# because selector option keys are translation keys (no dots); the entry stores the setting as before.
+SELECTOR_DEFAULT = "default"
+_SERVER_BY_SELECTOR: dict[str, str] = {SELECTOR_DEFAULT: DEFAULT_API_DOMAIN, API_SERVER_HOST: API_SERVER_HOST}
+API_DOMAIN_SELECTOR = SelectSelector(
+    SelectSelectorConfig(
+        options=list(_SERVER_BY_SELECTOR), mode=SelectSelectorMode.DROPDOWN, translation_key=CONF_API_DOMAIN
+    )
+)
+# A collapsed section: the API server is only for tests before and after migrations. Home Assistant no longer has
 # an advanced mode for flows (show_advanced_options always returns True and is deprecated), so a collapsed section
 # is the way to keep the setting out of sight.
 ADVANCED_FIELDS: dict[Any, Any] = {
     probatio.Optional(CONF_ADVANCED): section(
-        probatio.Schema({probatio.Required(CONF_API_DOMAIN, default=DEFAULT_API_DOMAIN): API_DOMAIN_SELECTOR}),
+        probatio.Schema({probatio.Required(CONF_API_DOMAIN, default=SELECTOR_DEFAULT): API_DOMAIN_SELECTOR}),
         {"collapsed": True},
     ),
 }
@@ -124,12 +134,30 @@ def entry_title(hosts: str, api_domain: str = DEFAULT_API_DOMAIN) -> str:
     return hosts if api_domain == DEFAULT_API_DOMAIN else f"{hosts} ({api_domain})"
 
 
-def api_domain_from_input(user_input: Mapping[str, Any], default: str) -> str:
-    """API domain of a form; ``default`` when the section was not sent. Raise ValueError for other values."""
-    value = str((user_input.get(CONF_ADVANCED) or {}).get(CONF_API_DOMAIN, default))
-    if value not in API_DOMAINS:
-        raise ValueError("unsupported API domain")
-    return value
+def api_server_from_input(user_input: Mapping[str, Any], default: str) -> str:
+    """API server setting (``API_SERVERS``) of a form; ``default`` when the section was not sent.
+
+    Raise ValueError for other values.
+    """
+    value = (user_input.get(CONF_ADVANCED) or {}).get(CONF_API_DOMAIN)
+    if value is None:
+        return default
+    if (server := _SERVER_BY_SELECTOR.get(str(value))) is None:
+        raise ValueError("unsupported API server")
+    return server
+
+
+def selector_value(server: str) -> str:
+    """Form value of an API server setting."""
+    return API_SERVER_HOST if server == API_SERVER_HOST else SELECTOR_DEFAULT
+
+
+def entry_data(key: str, hosts: str, server: str) -> dict[str, Any]:
+    """Data of an entry. The setting is stored only when it differs from ddnss.de, so regular entries look as before."""
+    data: dict[str, Any] = {CONF_API_KEY: key, CONF_HOSTS: hosts}
+    if server != DEFAULT_API_DOMAIN:
+        data[CONF_API_DOMAIN] = server
+    return data
 
 
 def options_from_input(user_input: Mapping[str, Any]) -> dict[str, Any]:
@@ -177,6 +205,8 @@ class DdnssConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for ddnss.de."""
 
     VERSION = 1
+    # 1.2: the API setting is "ddnss.de" or "host" instead of a domain (migration in __init__.py).
+    MINOR_VERSION = 2
 
     @staticmethod
     @callback
@@ -192,9 +222,12 @@ class DdnssConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             key = user_input[CONF_API_KEY].strip()
             options = options_from_input(user_input)
-            domain = api_domain_from_input(user_input, DEFAULT_API_DOMAIN)
+            server = api_server_from_input(user_input, DEFAULT_API_DOMAIN)
             try:
                 hosts = normalize_hosts(user_input[CONF_HOSTS])
+                domain = api_domain_for(server, hosts)
+            except MixedApiDomainsError:
+                errors[CONF_HOSTS] = "mixed_domains"
             except ValueError:
                 errors[CONF_HOSTS] = "invalid_hostname"
             else:
@@ -206,11 +239,9 @@ class DdnssConfigFlow(ConfigFlow, domain=DOMAIN):
                     if error := await async_validate(self.hass, key, hosts, ipv4=options[CONF_IPV4], api_domain=domain):
                         errors["base"] = error
                     else:
-                        data = {CONF_API_KEY: key, CONF_HOSTS: hosts}
-                        # Stored only when it differs from ddnss.de, so regular entries look as before.
-                        if domain != DEFAULT_API_DOMAIN:
-                            data[CONF_API_DOMAIN] = domain
-                        return self.async_create_entry(title=entry_title(hosts, domain), data=data, options=options)
+                        return self.async_create_entry(
+                            title=entry_title(hosts, domain), data=entry_data(key, hosts, server), options=options
+                        )
 
         return self.async_show_form(
             step_id="user",
@@ -232,7 +263,7 @@ class DdnssConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             key = user_input[CONF_API_KEY].strip()
-            result = await self._async_change_key(entry, key, entry.data[CONF_HOSTS], entry_api_domain(entry), errors)
+            result = await self._async_change_key(entry, key, entry.data[CONF_HOSTS], entry_api_server(entry), errors)
             if result is not None:
                 return result
         return self.async_show_form(
@@ -243,34 +274,43 @@ class DdnssConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Change the update key, the host names or the API domain."""
+        """Change the update key, the host names or the API server."""
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
             key = user_input[CONF_API_KEY].strip()
-            domain = api_domain_from_input(user_input, entry_api_domain(entry))
+            server = api_server_from_input(user_input, entry_api_server(entry))
             try:
                 hosts = normalize_hosts(user_input[CONF_HOSTS])
             except ValueError:
                 errors[CONF_HOSTS] = "invalid_hostname"
             else:
-                result = await self._async_change_key(entry, key, hosts, domain, errors)
+                result = await self._async_change_key(entry, key, hosts, server, errors)
                 if result is not None:
                     return result
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
                 STEP_RECONFIGURE_DATA_SCHEMA,
-                {CONF_HOSTS: entry.data[CONF_HOSTS], CONF_ADVANCED: {CONF_API_DOMAIN: entry_api_domain(entry)}},
+                {
+                    CONF_HOSTS: entry.data[CONF_HOSTS],
+                    CONF_ADVANCED: {CONF_API_DOMAIN: selector_value(entry_api_server(entry))},
+                },
             ),
             errors=errors,
             description_placeholders={"name": entry.title},
         )
 
     async def _async_change_key(
-        self, entry: ConfigEntry, key: str, hosts: str, domain: str, errors: dict[str, str]
+        self, entry: ConfigEntry, key: str, hosts: str, server: str, errors: dict[str, str]
     ) -> ConfigFlowResult | None:
-        """Validate a new key, host list and API domain for an existing entry and store them."""
+        """Validate a new key, host list and API server for an existing entry and store them."""
+        try:
+            domain = api_domain_for(server, hosts)
+        except MixedApiDomainsError:
+            # The reauth form has no host field, so the error goes to the form there.
+            errors[CONF_HOSTS if self.source != SOURCE_REAUTH else "base"] = "mixed_domains"
+            return None
         unique_id = key_unique_id(key, domain)
         if any(
             other.unique_id == unique_id and other.entry_id != entry.entry_id
@@ -282,9 +322,7 @@ class DdnssConfigFlow(ConfigFlow, domain=DOMAIN):
         ):
             errors["base"] = error
             return None
-        data = {**entry.data, CONF_API_KEY: key, CONF_HOSTS: hosts, CONF_API_DOMAIN: domain}
-        if domain == DEFAULT_API_DOMAIN:
-            del data[CONF_API_DOMAIN]
+        data = {k: v for k, v in entry.data.items() if k != CONF_API_DOMAIN} | entry_data(key, hosts, server)
         return self.async_update_reload_and_abort(
             entry,
             unique_id=unique_id,

@@ -8,8 +8,9 @@ Protocol summary (the server answers byte-for-byte like the legacy ddnss.de syst
   ``ip``/``ip6`` the server uses the sender address of the request, for its own address family only. That is why
   IPv4 goes to ``ip4.ddnss.de`` (A record only) and IPv6 to ``ip6.ddnss.de`` (AAAA record only).
 - The API domain is one of a fixed list (``API_DOMAINS``): ddnss.de, or the production and staging domains of the
-  rebuilt service for tests before and after a migration. Free input is not possible, so the update key can never be
-  sent to a foreign server.
+  rebuilt service for tests before and after a migration. The setting is either ddnss.de or "host", which takes the
+  domain from the host names (``api_domain_for``); every name outside the test domains maps to ddnss.de, so the update
+  key can never be sent to a foreign server.
 - ``txtm=1&txt=<value>`` replaces all TXT records of the hosts (also published at ``_acme-challenge.<host>``),
   ``txtm=2`` deletes them. These requests update the address of the sender as well.
 - Success: HTTP 200, header ``DDNSS-Response: good`` and ``Updated N hostname.`` in the HTML body. Unchanged
@@ -32,7 +33,11 @@ from aiohttp import ClientError, ClientSession, ClientSSLError, ClientTimeout
 type AddressFamily = Literal["ipv4", "ipv6"]
 
 DEFAULT_API_DOMAIN = "ddnss.de"
+# The only servers an update key is ever sent to.
 API_DOMAINS: tuple[str, ...] = (DEFAULT_API_DOMAIN, "ddnss-production.de", "ddnss-staging.de")
+# The setting: ddnss.de, or "host" = the API domain of the host names.
+API_SERVER_HOST = "host"
+API_SERVERS: tuple[str, ...] = (DEFAULT_API_DOMAIN, API_SERVER_HOST)
 
 _URL_PREFIXES: dict[AddressFamily | None, str] = {"ipv4": "ip4.", "ipv6": "ip6.", None: ""}
 
@@ -60,6 +65,10 @@ def update_url(family: AddressFamily | None, api_domain: str = DEFAULT_API_DOMAI
 
 class DdnssError(Exception):
     """Base error of the ddnss.de client. Messages never contain the update key."""
+
+
+class MixedApiDomainsError(ValueError):
+    """The host names of one entry belong to different API domains (setting "host")."""
 
 
 class DdnssConnectionError(DdnssError):
@@ -120,6 +129,34 @@ def normalize_hosts(value: str) -> str:
         if not _HOSTNAME_RE.match(host):
             raise ValueError("invalid host name")
     return ",".join(hosts)
+
+
+def api_domain_of_host(host: str) -> str:
+    """API domain of a host name: the test domain it lies under, at any depth (``nas.dyn.ddnss-staging.de``).
+
+    Every other zone (ddnss.de, dyn.ddnss.de, ddnss.ch, home-webserver.de, ...) is served by the API of ddnss.de.
+    """
+    name = host.strip().lower().removeprefix("*.").rstrip(".")
+    for domain in API_DOMAINS:
+        if domain != DEFAULT_API_DOMAIN and name.endswith(f".{domain}"):
+            return domain
+    return DEFAULT_API_DOMAIN
+
+
+def api_domain_for(server: str, hosts: str) -> str:
+    """API domain for a setting (``API_SERVERS``) and a normalized host list.
+
+    "host" alone with "all" gives ddnss.de. Raise MixedApiDomainsError when the host names belong to different API
+    domains, ValueError for an unknown setting.
+    """
+    if server == DEFAULT_API_DOMAIN:
+        return DEFAULT_API_DOMAIN
+    if server != API_SERVER_HOST:
+        raise ValueError("unsupported API server")
+    domains = {api_domain_of_host(host) for host in hosts.split(",") if host and host != HOST_ALL}
+    if len(domains) > 1:
+        raise MixedApiDomainsError("the host names belong to different API domains")
+    return domains.pop() if domains else DEFAULT_API_DOMAIN
 
 
 def is_valid_txt(value: str) -> bool:
