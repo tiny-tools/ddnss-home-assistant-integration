@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   hacs:
-    # The HACS action validates public repositories only; the mirror stays private until the HACS submission.
+    # The HACS action validates public repositories only; skip it if the repository is ever made private.
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:

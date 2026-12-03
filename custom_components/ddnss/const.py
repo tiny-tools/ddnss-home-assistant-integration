@@ -37,5 +37,5 @@ SERVICE_SET_TXT: Final = "set_txt"
 SERVICE_CLEAR_TXT: Final = "clear_txt"
 SERVICE_UPDATE: Final = "update"
 
-DOCUMENTATION_URL: Final = "https://ddnss.de/en/docs/home-assistant"
+DOCUMENTATION_URL: Final = "https://ddnss.de/en/docs/home-assistant-integration"
 CONTROL_CENTER_URL: Final = "https://ddnss.de/"

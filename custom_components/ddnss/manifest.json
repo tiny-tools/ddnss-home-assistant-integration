@@ -1,11 +1,14 @@
 {
   "domain": "ddnss",
   "name": "ddnss.de",
+  "categories": [
+    "computers_network.routers_network"
+  ],
   "codeowners": [
     "@erkstruwe"
   ],
   "config_flow": true,
-  "documentation": "https://ddnss.de/en/docs/home-assistant",
+  "documentation": "https://ddnss.de/en/docs/home-assistant-integration",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/tiny-tools/ddnss-home-assistant-integration/issues",

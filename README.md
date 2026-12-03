@@ -1,9 +1,14 @@
 # ddnss.de for Home Assistant
 
-Custom integration that keeps your [ddnss.de](https://ddnss.de) host names pointed at the internet connection of
-your Home Assistant instance. It replaces hand-written `rest_command` or `shell_command` updates and works like the
-Duck DNS integration of Home Assistant, plus IPv6, status entities and a TXT record action for Let's Encrypt
-DNS-01.
+Home Assistant integration for [ddnss.de](https://ddnss.de), the free dynamic DNS (DynDNS) service and DuckDNS
+alternative: it keeps your host names pointed at the internet connection of your Home Assistant instance over IPv4
+and IPv6 and sets TXT records for Let's Encrypt DNS-01 challenges. It works like the Duck DNS integration of Home
+Assistant, plus IPv6 (AAAA record) and status entities, and replaces hand-written `rest_command` or `shell_command`
+updates.
+
+The integration is made by the operator of ddnss.de (Tiny Tools Microservices GmbH), not by the Home Assistant
+project. It is free and open source (MIT license). Guide on the website:
+[ddnss.de/en/docs/home-assistant-integration](https://ddnss.de/en/docs/home-assistant-integration).
 
 [Deutsche Anleitung weiter unten](#deutsch)
 
@@ -27,10 +32,22 @@ DNS-01.
 
 ## Installation
 
-### HACS
+The integration is installed as a custom repository; it is not part of the default catalog.
 
-1. HACS → three dots → "Custom repositories" → add the repository URL with the type "Integration".
+### Marketplace (Home Assistant 2026.11 and newer)
+
+1. Settings → Marketplace → "Add from link", then enter `tiny-tools/ddnss-home-assistant-integration`. The
+   Marketplace asks you to connect a GitHub account for repositories outside its catalog.
+2. Install "ddnss.de" and restart Home Assistant.
+
+### HACS (Home Assistant 2026.9 and 2026.10)
+
+1. HACS → three dots → "Custom repositories" → add `https://github.com/tiny-tools/ddnss-home-assistant-integration`
+   with the type "Integration".
 2. Search for "ddnss.de", install it and restart Home Assistant.
+
+With both you can also
+[open the repository in your Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=tiny-tools&repository=ddnss-home-assistant-integration&category=integration).
 
 ### Manual
 
@@ -39,7 +56,8 @@ restart Home Assistant.
 
 ## Configuration
 
-Settings → Devices & services → "Add integration" → "ddnss.de".
+Settings → Devices & services → "Add integration" → "ddnss.de", or
+[start the setup directly](https://my.home-assistant.io/redirect/config_flow_start/?domain=ddnss).
 
 | Field | Description |
 | --- | --- |
@@ -155,7 +173,8 @@ automation:
 ## Removal
 
 Settings → Devices & services → ddnss.de → three dots → "Delete". The DNS records at ddnss.de stay as they are.
-Then uninstall the integration in HACS (or delete `custom_components/ddnss`) and restart Home Assistant.
+Then uninstall the integration in the Marketplace or HACS (or delete `custom_components/ddnss`) and restart Home
+Assistant.
 
 ## Development
 
@@ -167,27 +186,47 @@ python3.14 -m venv .venv
 
 The tests mock all requests; nothing is sent to ddnss.de.
 
----
+## Source and issues
+
+This repository is a mirror of `integrations/home-assistant/` in the ddnss.de monorepo. Issues are welcome here.
+Changes are made upstream and arrive here with the next mirror run, so pull requests are not merged directly.
 
 ## License
 
 MIT, see [LICENSE](LICENSE).
 
+---
+
 ## Deutsch
 
-Diese Integration hält Ihre ddnss.de-Hostnamen auf die Adresse Ihres Home-Assistant-Anschlusses aktuell. Sie
-ersetzt selbst geschriebene `rest_command`- oder `shell_command`-Updates.
+Die Integration ddnss.de verbindet Home Assistant mit [ddnss.de](https://ddnss.de), dem kostenlosen DynDNS-Dienst
+(dynamisches DNS) und einer Alternative zu DuckDNS: Sie hält Ihre Hostnamen über IPv4 und IPv6 auf die Adresse Ihres
+Home-Assistant-Anschlusses aktuell und setzt TXT-Records für die DNS-01-Prüfung von Let's Encrypt. Sie funktioniert
+wie die Duck-DNS-Integration von Home Assistant, zusätzlich mit IPv6 und Status-Entitäten. Selbst
+geschriebene `rest_command`- oder `shell_command`-Updates sind nicht mehr nötig.
+
+Die Integration stammt vom Betreiber von ddnss.de, nicht vom Home-Assistant-Projekt. Sie ist kostenlos und
+quelloffen (MIT-Lizenz). Anleitung auf der Website:
+[ddnss.de/docs/home-assistant-integration](https://ddnss.de/docs/home-assistant-integration).
 
 ### Installation
 
-- **HACS:** HACS → drei Punkte → "Benutzerdefinierte Repositories" → Repository-URL mit dem Typ "Integration"
-  hinzufügen, "ddnss.de" installieren und Home Assistant neu starten.
+Die Integration wird als benutzerdefiniertes Repository installiert; sie ist nicht im Standardkatalog enthalten.
+
+- **Marketplace (ab Home Assistant 2026.11):** Einstellungen → Marketplace → "Add from link", dann
+  `tiny-tools/ddnss-home-assistant-integration` eintragen, "ddnss.de" installieren und Home Assistant neu starten.
+  Für Repositories außerhalb des Katalogs verlangt der Marketplace eine Verbindung mit einem GitHub-Konto.
+- **HACS (Home Assistant 2026.9 und 2026.10):** HACS → drei Punkte → "Benutzerdefinierte Repositories" →
+  `https://github.com/tiny-tools/ddnss-home-assistant-integration` mit dem Typ "Integration" hinzufügen, "ddnss.de"
+  installieren und Home Assistant neu starten.
 - **Manuell:** den Ordner `custom_components/ddnss` in den Ordner `custom_components` Ihrer Home-Assistant-
   Konfiguration kopieren und Home Assistant neu starten.
 
 ### Einrichtung
 
-Einstellungen → Geräte & Dienste → "Integration hinzufügen" → "ddnss.de". Geben Sie Folgendes ein:
+Einstellungen → Geräte & Dienste → "Integration hinzufügen" → "ddnss.de" (oder
+[Einrichtung direkt starten](https://my.home-assistant.io/redirect/config_flow_start/?domain=ddnss)). Geben Sie
+Folgendes ein:
 
 - **Update-Key:** aus dem ddnss.de Control Center.
 - **Hostnamen:** vollständig, durch Kommas getrennt, zum Beispiel `nas-zuhause.ddnss.de`, oder `all` für alle
@@ -228,5 +267,5 @@ stimmt oder einer der Hostnamen nicht zum Konto gehört.
 ### Entfernen
 
 Einstellungen → Geräte & Dienste → ddnss.de → drei Punkte → "Löschen". Die DNS-Records bei ddnss.de bleiben
-unverändert. Danach die Integration in HACS deinstallieren (oder `custom_components/ddnss` löschen) und Home
-Assistant neu starten.
+unverändert. Danach die Integration im Marketplace oder in HACS deinstallieren (oder `custom_components/ddnss`
+löschen) und Home Assistant neu starten.
