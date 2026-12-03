@@ -169,6 +169,10 @@ The tests mock all requests; nothing is sent to ddnss.de.
 
 ---
 
+## License
+
+MIT, see [LICENSE](LICENSE).
+
 ## Deutsch
 
 Diese Integration hält Ihre ddnss.de-Hostnamen auf die Adresse Ihres Home-Assistant-Anschlusses aktuell. Sie
