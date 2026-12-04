@@ -88,8 +88,8 @@ domain under "Reconfigure".
 - The AAAA record points at the Home Assistant host itself, not at the router. That is what you want for remote
   access to Home Assistant; for other devices in your network use their own host names.
 - After an error the next try follows after 1, 5, 15 and then every 30 minutes. If ddnss.de answers with HTTP 503
-  (too many requests from your connection, daily update limit of the account reached, or account suspended), the
-  integration sends nothing for at least the update interval.
+  (too many requests from your connection) or "ucount" (daily update limit of the account reached), the integration
+  sends nothing for at least the update interval.
 
 ## Entities
 
@@ -251,8 +251,7 @@ stimmt oder einer der Hostnamen nicht zum Konto gehört.
   die Zahl der aktualisierten Hosts mit der Liste und meldet nicht aktualisierte Hosts (Ergebnis "Einige Hosts
   unbekannt").
 - Nach Fehlern wartet die Integration 1, 5, 15 und dann jeweils 30 Minuten. Antwortet ddnss.de mit HTTP 503 (zu
-  viele Anfragen, tägliches Update-Limit erreicht oder Konto gesperrt), sendet sie mindestens ein Intervall lang
-  nichts.
+  viele Anfragen) oder "ucount" (tägliches Update-Limit erreicht), sendet sie mindestens ein Intervall lang nichts.
 
 ### Entitäten und Aktionen
 

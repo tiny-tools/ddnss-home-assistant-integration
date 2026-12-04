@@ -52,6 +52,12 @@ def test_flooding() -> None:
         _parse(flooding())
 
 
+def test_daily_limit() -> None:
+    """ucount (HTTP 200, no header) is a refusal like the anti-flooding block."""
+    with pytest.raises(DdnssBlockedError):
+        _parse(error("ucount"))
+
+
 def test_server_error() -> None:
     """HTTP 500 "911" is a generic error."""
     with pytest.raises(DdnssResponseError):

@@ -13,12 +13,14 @@ Protocol summary (the server answers byte-for-byte like the legacy ddnss.de syst
   key can never be sent to a foreign server.
 - ``txtm=1&txt=<value>`` replaces all TXT records of the hosts (also published at ``_acme-challenge.<host>``),
   ``txtm=2`` deletes them. These requests update the address of the sender as well.
-- Success: HTTP 200, header ``DDNSS-Response: good`` and ``Updated N hostname.`` in the HTML body. Unchanged
+- Success: HTTP 200, header ``DDNSS-Response: good`` and ``Updated N hostname.`` (``hostnames`` for N > 1) in the
+  HTML body. Unchanged
   addresses answer the same way. N counts only the hosts that were found and updated: a list with one unknown
   name still answers ``good``, so the client compares N with the number of requested names.
 - Errors: HTTP 200 with ``- badauth :``, ``- notfqdn :``, ``- nohost :`` or ``- badysys :`` lines in the body;
-  ``DDNSS-Response`` carries the last error except ``nohost``. HTTP 503 means the client address is blocked for a
-  short time (anti-flooding), the daily update limit of the account is reached, or the account is suspended.
+  ``DDNSS-Response`` carries the last error except ``nohost``. ``- ucount :`` (HTTP 200, no header) means the daily
+  update limit of the account is reached. HTTP 503 means the client address is blocked for a short time
+  (anti-flooding).
 """
 
 from __future__ import annotations
@@ -46,7 +48,7 @@ REQUEST_TIMEOUT = ClientTimeout(total=20)
 HOST_ALL = "all"
 
 _UPDATED_RE = re.compile(r"Updated (\d+) hostname")
-_ERROR_RE = re.compile(r"- (badauth|notfqdn|nohost|badysys) :")
+_ERROR_RE = re.compile(r"- (badauth|notfqdn|nohost|badysys|ucount) :")
 # What ddnss.de accepts as TXT value (packages/core/src/validation.ts, txtValue): printable ASCII, at most 255.
 _TXT_RE = re.compile(r"^[\x20-\x7e]{1,255}$")
 # A host label as ddnss.de accepts it, followed by at least one more label (the zone).
@@ -102,7 +104,7 @@ class DdnssPartialUpdateError(DdnssError):
 
 
 class DdnssBlockedError(DdnssError):
-    """HTTP 503: anti-flooding block, daily update limit or suspended account."""
+    """The request was refused: anti-flooding block (HTTP 503) or daily update limit of the account (ucount)."""
 
 
 class DdnssResponseError(DdnssError):
@@ -171,6 +173,8 @@ def parse_response(status: int, headers: Mapping[str, str], body: str) -> Update
     if status != 200:
         raise DdnssResponseError(f"Unexpected HTTP status {status}")
     errors = set(_ERROR_RE.findall(body))
+    if "ucount" in errors:
+        raise DdnssBlockedError("ddnss.de refused the request: the daily update limit is reached (ucount)")
     header = (headers.get("DDNSS-Response") or headers.get("ddnss-response") or "").strip().lower()
     if "badauth" in errors or header == "badauth":
         raise DdnssAuthError("The update key was rejected (badauth)")

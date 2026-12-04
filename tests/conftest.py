@@ -35,13 +35,16 @@ _ERRORS = {
     ),
     "notfqdn": "- notfqdn : Hostname fehlt oder ist falsch.",
     "nohost": "- nohost : The specified hostname does not exist.",
+    "ucount": "- ucount : Maximum update count reached.",
 }
 
 
 def good(count: int = 1) -> dict:
     """Mock arguments of a successful answer."""
     return {
-        "text": _PAGE.format(content=f'<p><font face="Verdana" size="2">Updated {count} hostname.</font></p>'),
+        "text": _PAGE.format(
+            content=f'<p><font face="Verdana" size="2">Updated {count} hostname{"s" if count > 1 else ""}.</font></p>'
+        ),
         "headers": {
             "DDNSS-Response": "good",
             "DDNSS-Message": "Your hostname has been updated.",
@@ -57,7 +60,7 @@ def error(code: str) -> dict:
         f'<blockquote><font face="Verdana" size="2">{_ERRORS[code]}</font></blockquote>'
     )
     headers = {"Content-Type": "text/html; charset=UTF-8"}
-    if code != "nohost":
+    if code not in ("nohost", "ucount"):
         headers["DDNSS-Response"] = code
     return {"text": body, "headers": headers}
 
