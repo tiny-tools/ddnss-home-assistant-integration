@@ -12,7 +12,7 @@ Protocol summary (the server answers byte-for-byte like the legacy ddnss.de syst
   domain from the host names (``api_domain_for``); every name outside the test domains maps to ddnss.de, so the update
   key can never be sent to a foreign server.
 - ``txtm=1&txt=<value>`` replaces all TXT records of the hosts (also published at ``_acme-challenge.<host>``),
-  ``txtm=2`` deletes them. These requests update the address of the sender as well.
+  ``txtm=2`` deletes them. ``txtm=1`` updates the address of the sender as well, ``txtm=2`` leaves it alone.
 - Success: HTTP 200, header ``DDNSS-Response: good`` and ``Updated N hostname.`` (``hostnames`` for N > 1) in the
   HTML body. Unchanged
   addresses answer the same way. N counts only the hosts that were found and updated: a list with one unknown
