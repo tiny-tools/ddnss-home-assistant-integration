@@ -36,6 +36,7 @@ _ERRORS = {
     "notfqdn": "- notfqdn : Hostname fehlt oder ist falsch.",
     "nohost": "- nohost : The specified hostname does not exist.",
     "ucount": "- ucount : Maximum update count reached.",
+    "disabled": "- disabled : Invalid username or password.  Authentication failed.",
 }
 
 

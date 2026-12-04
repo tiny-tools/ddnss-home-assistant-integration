@@ -58,6 +58,12 @@ def test_daily_limit() -> None:
         _parse(error("ucount"))
 
 
+def test_suspended_account() -> None:
+    """disabled (suspended account) is a refusal, not a wrong key."""
+    with pytest.raises(DdnssBlockedError, match="suspended"):
+        _parse(error("disabled"))
+
+
 def test_server_error() -> None:
     """HTTP 500 "911" is a generic error."""
     with pytest.raises(DdnssResponseError):
