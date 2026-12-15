@@ -19,7 +19,7 @@ Protocol summary (the server answers byte-for-byte like the legacy ddnss.de syst
   name still answers ``good``, so the client compares N with the number of requested names.
 - Errors: HTTP 200 with ``- badauth :``, ``- notfqdn :``, ``- nohost :`` or ``- badysys :`` lines in the body;
   ``DDNSS-Response`` carries the last error except ``nohost``. ``- ucount :`` (HTTP 200, no header) means the daily
-  update limit of the account is reached, ``- disabled :`` (header ``disabled``) that the account is suspended.
+  update limit of at least one requested host is reached, ``- disabled :`` (header ``disabled``) that the account is suspended.
   HTTP 503 means the client address is blocked for a short time (anti-flooding).
 """
 

@@ -6,7 +6,7 @@
       "reconfigure_successful": "Die Einstellungen wurden aktualisiert"
     },
     "error": {
-      "blocked": "ddnss.de hat Anfragen von dieser Adresse für kurze Zeit gesperrt, oder das tägliche Update-Limit des Kontos ist erreicht. Bitte versuchen Sie es in einigen Minuten erneut.",
+      "blocked": "ddnss.de hat Anfragen von dieser Adresse für kurze Zeit gesperrt, oder das tägliche Update-Limit eines Hosts ist erreicht. Bitte versuchen Sie es in einigen Minuten erneut.",
       "cannot_connect": "Keine Verbindung zu ddnss.de",
       "invalid_auth": "Der Update-Key ist ungültig",
       "invalid_hostname": "Bitte geben Sie vollständige Hostnamen wie nas-zuhause.ddnss.de ein, durch Kommas getrennt, oder \"all\"",

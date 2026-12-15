@@ -88,7 +88,7 @@ domain under "Reconfigure".
 - The AAAA record points at the Home Assistant host itself, not at the router. That is what you want for remote
   access to Home Assistant; for other devices in your network use their own host names.
 - After an error the next try follows after 1, 5, 15 and then every 30 minutes. If ddnss.de answers with HTTP 503
-  (too many requests from your connection), "ucount" (daily update limit of the account reached) or "disabled"
+  (too many requests from your connection), "ucount" (daily update limit of a host reached) or "disabled"
   (account suspended), the integration sends nothing for at least the update interval.
 
 ## Entities
@@ -156,7 +156,7 @@ automation:
 
 - The integration does not issue certificates. For HTTPS use a reverse proxy or the Let's Encrypt app with
   `ddnss.set_txt` and DNS-01, or the ddnss.de support in acme.sh (`dns_ddnss`).
-- ddnss.de counts at most 60 changing updates per account and 24 hours.
+- ddnss.de counts at most 60 changing updates per host and 24 hours.
 - Only the update key is supported, not the update username and password.
 
 ## Troubleshooting

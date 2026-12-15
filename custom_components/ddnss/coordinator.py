@@ -121,7 +121,7 @@ async def async_throttled_update(
                 api_domain=api_domain,
             )
         except DdnssBlockedError:
-            # Wait at least the regular interval: the block may also be the daily limit of the account.
+            # Wait at least the regular interval: the block may also be the daily limit of a host.
             shared.blocked_until = dt_util.utcnow() + timedelta(minutes=DEFAULT_UPDATE_INTERVAL)
             raise
         finally:

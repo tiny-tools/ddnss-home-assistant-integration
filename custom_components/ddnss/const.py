@@ -15,7 +15,7 @@ CONF_UPDATE_INTERVAL: Final = "update_interval"
 DEFAULT_IPV4: Final = True
 DEFAULT_IPV6: Final = True
 # Minutes. ddnss.de blocks a client address for 60 s after more than six requests in 20 s and counts at most
-# 60 changing updates per account and day, so the interval never goes below five minutes.
+# 60 changing updates per host and day, so the interval never goes below five minutes.
 DEFAULT_UPDATE_INTERVAL: Final = 5
 MIN_UPDATE_INTERVAL: Final = 5
 MAX_UPDATE_INTERVAL: Final = 1440
