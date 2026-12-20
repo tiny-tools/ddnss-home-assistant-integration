@@ -19,7 +19,8 @@ Protocol summary (the server answers byte-for-byte like the legacy ddnss.de syst
   name still answers ``good``, so the client compares N with the number of requested names.
 - Errors: HTTP 200 with ``- badauth :``, ``- notfqdn :``, ``- nohost :`` or ``- badysys :`` lines in the body;
   ``DDNSS-Response`` carries the last error except ``nohost``. ``- ucount :`` (HTTP 200, no header) means the daily
-  update limit of at least one requested host is reached, ``- disabled :`` (header ``disabled``) that the account is suspended.
+  update limit of at least one requested host is reached, ``- disabled :`` (header ``disabled``) that the account is
+  suspended.
   HTTP 503 means the client address is blocked for a short time (anti-flooding).
 """
 
@@ -90,7 +91,7 @@ class DdnssInvalidHostnameError(DdnssError):
 
 
 class DdnssUnknownHostError(DdnssError):
-    """None of the hosts belongs to the account of the update key (nohost)."""
+    """No host can be updated with the update key: unknown, in another account or not allowed for it (nohost)."""
 
 
 class DdnssPartialUpdateError(DdnssError):
@@ -183,7 +184,10 @@ def parse_response(status: int, headers: Mapping[str, str], body: str) -> Update
     if "notfqdn" in errors or header == "notfqdn":
         raise DdnssInvalidHostnameError("The host name is missing or invalid (notfqdn)")
     if "nohost" in errors:
-        raise DdnssUnknownHostError("The host does not exist in this account (nohost)")
+        raise DdnssUnknownHostError(
+            "No host can be updated with this update key: check that it exists in the account of the key "
+            "and that the key is allowed for it (nohost)"
+        )
     if errors or (header and header != "good"):
         raise DdnssResponseError("Unexpected error answer")
     match = _UPDATED_RE.search(body)

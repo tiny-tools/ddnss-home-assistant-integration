@@ -163,8 +163,9 @@ automation:
 
 - "The update key is invalid": copy the update key again from the ddnss.de Control Center. If it changes later,
   Home Assistant asks for the new one.
-- "None of the hosts belongs to the account" or "Some hosts unknown": check the spelling and the zone of each host
-  name (`ddnss.de`, `dyn-ip24.de`, …) and that the host still exists in the account.
+- "None of the hosts can be updated with this update key" or "Some hosts unknown": check the spelling and the zone of
+  each host name (`ddnss.de`, `dyn-ip24.de`, …), that the host still exists in the account of the key, and that the
+  key is allowed for it (an update key can be limited to selected hosts in the Control Center).
 - IPv6 result "Connection error": if the log says "could not be reached over IPv6", Home Assistant has no IPv6
   route to the internet. Enable IPv6 in the network settings of Home Assistant or turn "Update IPv6" off. If the
   log says "TLS certificate … not accepted", the problem is the certificate of the server, not your connection.

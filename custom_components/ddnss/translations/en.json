@@ -12,9 +12,9 @@
       "invalid_hostname": "Please enter full host names such as nas-zuhause.ddnss.de, separated by commas, or \"all\"",
       "mixed_domains": "The host names belong to different API domains. With \"Use the domain of the host names\" all host names must be in ddnss.de zones or all in the same test domain.",
       "no_family": "Please enable at least one of IPv4 and IPv6",
-      "partial_host": "Some of the host names do not belong to the account of this update key. Please check the spelling and the zone of each host name.",
+      "partial_host": "Some of the host names cannot be updated with this update key. Please check the spelling and the zone of each host name, and that the key is allowed for it.",
       "unknown": "Unexpected error",
-      "unknown_host": "None of the hosts belongs to the account of this update key",
+      "unknown_host": "None of the hosts can be updated with this update key. Please check that each host exists in the account of the key and that the key is allowed for it.",
       "update_failed": "ddnss.de rejected the update"
     },
     "step": {
@@ -192,10 +192,10 @@
       "message": "The host names of the entry {entry} belong to different API domains. Please reconfigure the entry so that all host names are in ddnss.de zones or all in the same test domain."
     },
     "partial_update": {
-      "message": "Only {updated} of {requested} hosts in {hosts} were updated. Check that every host name belongs to the account of the update key."
+      "message": "Only {updated} of {requested} hosts in {hosts} were updated. Check that every host name belongs to the account of the update key and that the key is allowed for it."
     },
     "unknown_host": {
-      "message": "None of the hosts {hosts} belongs to the account of the update key"
+      "message": "None of the hosts {hosts} can be updated with this update key. Check that they belong to the account of the key and that the key is allowed for them."
     },
     "update_failed": {
       "message": "Updating {hosts} on ddnss.de failed"
