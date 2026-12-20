@@ -19,8 +19,8 @@ Protocol summary (the server answers byte-for-byte like the legacy ddnss.de syst
   name still answers ``good``, so the client compares N with the number of requested names.
 - Errors: HTTP 200 with ``- badauth :``, ``- notfqdn :``, ``- nohost :`` or ``- badysys :`` lines in the body;
   ``DDNSS-Response`` carries the last error except ``nohost``. ``- ucount :`` (HTTP 200, no header) means the daily
-  update limit of at least one requested host is reached, ``- disabled :`` (header ``disabled``) that the account is
-  suspended.
+  update limit of at least one requested host is reached (the other hosts of the request are updated all the same),
+  ``- disabled :`` (header ``disabled``) that the account is suspended.
   HTTP 503 means the client address is blocked for a short time (anti-flooding).
 """
 
@@ -108,6 +108,14 @@ class DdnssBlockedError(DdnssError):
     """The request was refused: anti-flooding block (HTTP 503), daily update limit (ucount) or suspended account."""
 
 
+class DdnssLimitError(DdnssBlockedError):
+    """ucount: the daily update limit of at least one requested host is reached.
+
+    The limit counts per host: the server still updates the other hosts of the request and does not say which host
+    is at its limit. Unlike the other refusals it says nothing about the client address or the account.
+    """
+
+
 class DdnssResponseError(DdnssError):
     """Any other answer the client does not understand (for example HTTP 500 "911")."""
 
@@ -175,7 +183,7 @@ def parse_response(status: int, headers: Mapping[str, str], body: str) -> Update
         raise DdnssResponseError(f"Unexpected HTTP status {status}")
     errors = set(_ERROR_RE.findall(body))
     if "ucount" in errors:
-        raise DdnssBlockedError("ddnss.de refused the request: the daily update limit is reached (ucount)")
+        raise DdnssLimitError("ddnss.de refused the change of a host: its daily update limit is reached (ucount)")
     header = (headers.get("DDNSS-Response") or headers.get("ddnss-response") or "").strip().lower()
     if "disabled" in errors or header == "disabled":
         raise DdnssBlockedError("ddnss.de refused the request: the account is suspended (disabled)")

@@ -12,7 +12,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.ddnss.config_flow import key_unique_id
-from custom_components.ddnss.const import DOMAIN
+from custom_components.ddnss.const import CONF_UPDATE_INTERVAL, DOMAIN
+from custom_components.ddnss.coordinator import blocked_for
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 
@@ -196,6 +197,58 @@ async def test_partial_update_is_a_problem(hass: HomeAssistant, aioclient_mock: 
     assert [s.state for s in problem] == ["on"]
     results = {s.entity_id: s.state for s in hass.states.async_all("sensor") if s.entity_id.endswith("_update_result")}
     assert sorted(results.values()) == ["partial", "partial"]
+
+
+async def test_daily_limit_of_one_host_does_not_hold_up_the_others(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, freezer: FrozenDateTimeFactory
+) -> None:
+    """ucount in a list of hosts: the others were updated, IPv6 still runs and the next interval sends again."""
+    hosts = f"{TEST_HOST},kamera.ddnss.de"
+    entry = MockConfigEntry(
+        domain=DOMAIN, data={"api_key": TEST_KEY, "hosts": hosts}, options={CONF_UPDATE_INTERVAL: 5}
+    )
+    aioclient_mock.get(IPV4_URL, **good(2))
+    aioclient_mock.get(IPV6_URL, **good(2))
+    await _setup(hass, entry)
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(IPV4_URL, **error("ucount"))
+    aioclient_mock.get(IPV6_URL, **good(2))
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert _urls(aioclient_mock) == [IPV4_URL, IPV6_URL]
+    assert entry.runtime_data.last_exception.translation_key == "limit_partial"
+    results = {s.entity_id: s.state for s in hass.states.async_all("sensor") if s.entity_id.endswith("_update_result")}
+    assert sorted(results.values()) == ["good", "limit"]
+    assert blocked_for(hass) is None
+
+    # No block: the next regular interval sends again.
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(IPV4_URL, **good(2))
+    aioclient_mock.get(IPV6_URL, **good(2))
+    freezer.tick(timedelta(minutes=5))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert _urls(aioclient_mock) == [IPV4_URL, IPV6_URL]
+    assert entry.runtime_data.last_update_success
+
+
+async def test_daily_limit_of_a_single_host_waits_the_interval(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """ucount for the only host of an entry stops this round, but blocks neither the address nor other entries."""
+    aioclient_mock.get(IPV4_URL, **good())
+    aioclient_mock.get(IPV6_URL, **good())
+    await _setup(hass, config_entry)
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(IPV4_URL, **error("ucount"))
+    await config_entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert _urls(aioclient_mock) == [IPV4_URL]
+    assert config_entry.runtime_data.last_exception.translation_key == "limit"
+    assert hass.states.get("sensor.nas_zuhause_ddnss_de_ipv4_update_result").state == "limit"
+    assert blocked_for(hass) is None
 
 
 async def test_ipv6_certificate_error_is_not_blamed_on_connectivity(

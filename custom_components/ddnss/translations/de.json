@@ -115,6 +115,7 @@
           "connection_error": "Verbindungsfehler",
           "error": "Fehler",
           "good": "Aktualisiert",
+          "limit": "Tageslimit erreicht",
           "nohost": "Unbekannter Host",
           "notfqdn": "Ungültiger Hostname",
           "partial": "Einige Hosts unbekannt"
@@ -139,6 +140,7 @@
           "connection_error": "Verbindungsfehler",
           "error": "Fehler",
           "good": "Aktualisiert",
+          "limit": "Tageslimit erreicht",
           "nohost": "Unbekannter Host",
           "notfqdn": "Ungültiger Hostname",
           "partial": "Einige Hosts unbekannt"
@@ -162,7 +164,7 @@
   },
   "exceptions": {
     "blocked": {
-      "message": "ddnss.de hat Updates für {hosts} vorübergehend gesperrt (zu viele Anfragen, tägliches Update-Limit erreicht oder Konto gesperrt)"
+      "message": "ddnss.de hat Updates für {hosts} vorübergehend gesperrt (zu viele Anfragen oder Konto gesperrt)"
     },
     "connection_error": {
       "message": "Das Update von {hosts} bei ddnss.de ist wegen eines Verbindungsfehlers fehlgeschlagen"
@@ -187,6 +189,12 @@
     },
     "invalid_txt": {
       "message": "Der TXT-Wert muss 1 bis 255 Zeichen lang sein und darf nur druckbare ASCII-Zeichen enthalten (keine Umlaute, keine Zeilenumbrüche)"
+    },
+    "limit": {
+      "message": "Das tägliche Update-Limit von {hosts} bei ddnss.de ist erreicht; der nächste Versuch folgt nach dem Update-Intervall"
+    },
+    "limit_partial": {
+      "message": "Das tägliche Update-Limit mindestens eines Hosts in {hosts} bei ddnss.de ist erreicht; die übrigen Hosts wurden aktualisiert"
     },
     "mixed_domains": {
       "message": "Die Hostnamen des Eintrags {entry} gehören zu verschiedenen API-Domains. Bitte konfigurieren Sie den Eintrag neu, sodass alle Hostnamen in ddnss.de-Zonen oder alle in derselben Testdomain liegen."

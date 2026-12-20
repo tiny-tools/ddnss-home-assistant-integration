@@ -20,6 +20,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from .api import (
     DEFAULT_API_DOMAIN,
+    HOST_ALL,
     AddressFamily,
     DdnssAuthError,
     DdnssBlockedError,
@@ -27,6 +28,7 @@ from .api import (
     DdnssConnectionError,
     DdnssError,
     DdnssInvalidHostnameError,
+    DdnssLimitError,
     DdnssPartialUpdateError,
     DdnssUnknownHostError,
     UpdateResult,
@@ -62,6 +64,7 @@ RESULT_NOHOST = "nohost"
 RESULT_PARTIAL = "partial"
 RESULT_NOTFQDN = "notfqdn"
 RESULT_BLOCKED = "blocked"
+RESULT_LIMIT = "limit"
 RESULT_CONNECTION_ERROR = "connection_error"
 RESULT_ERROR = "error"
 RESULTS = [
@@ -71,6 +74,7 @@ RESULTS = [
     RESULT_PARTIAL,
     RESULT_NOTFQDN,
     RESULT_BLOCKED,
+    RESULT_LIMIT,
     RESULT_CONNECTION_ERROR,
     RESULT_ERROR,
 ]
@@ -120,8 +124,11 @@ async def async_throttled_update(
                 clear_txt=clear_txt,
                 api_domain=api_domain,
             )
+        except DdnssLimitError:
+            # The daily limit counts per host: it blocks neither the client address nor the other entries.
+            raise
         except DdnssBlockedError:
-            # Wait at least the regular interval: the block may also be the daily limit of a host.
+            # Anti-flooding block or suspended account: wait at least the regular interval, in every entry.
             shared.blocked_until = dt_util.utcnow() + timedelta(minutes=DEFAULT_UPDATE_INTERVAL)
             raise
         finally:
@@ -211,6 +218,10 @@ class DdnssUpdateCoordinator(DataUpdateCoordinator[DdnssStatus]):
             delay = max(delay, self.interval)
         return delay.total_seconds()
 
+    def _several_hosts(self) -> bool:
+        hosts = str(self.config_entry.data[CONF_HOSTS])
+        return hosts == HOST_ALL or "," in hosts
+
     def _failed(self, key: str, *, blocked: bool = False, err: DdnssError | None = None) -> UpdateFailed:
         retry_after = self._backoff_seconds(blocked=blocked)
         self.failed += 1
@@ -241,6 +252,15 @@ class DdnssUpdateCoordinator(DataUpdateCoordinator[DdnssStatus]):
         # Keep IPv4 running when only IPv6 fails.
         return family == "ipv6" and ipv4_ok
 
+    def _succeeded(self, family: AddressFamily, state: FamilyStatus, result: UpdateResult) -> None:
+        state.result = RESULT_GOOD
+        state.last_success = state.last_attempt
+        state.updated_hosts = result.updated_hosts
+        self._certificate_failed.discard(family)
+        if family == "ipv6" and self._ipv6_unreachable:
+            _LOGGER.info("ddnss.de is reachable over IPv6 again for %s", self.config_entry.data[CONF_HOSTS])
+            self._ipv6_unreachable = False
+
     @override
     async def _async_update_data(self) -> DdnssStatus:
         """Update the hosts for each enabled address family."""
@@ -268,6 +288,14 @@ class DdnssUpdateCoordinator(DataUpdateCoordinator[DdnssStatus]):
                     translation_key="invalid_auth",
                     translation_placeholders={"hosts": self.config_entry.data[CONF_HOSTS]},
                 ) from err
+            except DdnssLimitError as err:
+                state.result = RESULT_LIMIT
+                if self._several_hosts():
+                    # The other hosts were updated in this request: keep going with the next family and the regular
+                    # interval, the host at its limit answers nochg again once the address no longer changes.
+                    failure = failure or ("limit_partial", err)
+                    continue
+                raise self._failed("limit", blocked=True) from err
             except DdnssBlockedError as err:
                 state.result = RESULT_BLOCKED
                 raise self._failed("blocked", blocked=True) from err
@@ -295,15 +323,8 @@ class DdnssUpdateCoordinator(DataUpdateCoordinator[DdnssStatus]):
                 state.result = RESULT_ERROR
                 failure = ("update_failed", err)
                 break
-            state.result = RESULT_GOOD
-            state.last_success = state.last_attempt
-            state.updated_hosts = result.updated_hosts
-            self._certificate_failed.discard(family)
-            if family == "ipv4":
-                ipv4_ok = True
-            elif self._ipv6_unreachable:
-                _LOGGER.info("ddnss.de is reachable over IPv6 again for %s", self.config_entry.data[CONF_HOSTS])
-                self._ipv6_unreachable = False
+            self._succeeded(family, state, result)
+            ipv4_ok = ipv4_ok or family == "ipv4"
 
         if failure is not None:
             raise self._failed(failure[0], err=failure[1]) from failure[1]

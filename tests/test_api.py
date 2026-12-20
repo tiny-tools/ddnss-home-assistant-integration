@@ -11,6 +11,7 @@ from custom_components.ddnss.api import (
     DdnssAuthError,
     DdnssBlockedError,
     DdnssInvalidHostnameError,
+    DdnssLimitError,
     DdnssPartialUpdateError,
     DdnssResponseError,
     DdnssUnknownHostError,
@@ -53,8 +54,8 @@ def test_flooding() -> None:
 
 
 def test_daily_limit() -> None:
-    """ucount (HTTP 200, no header) is a refusal like the anti-flooding block."""
-    with pytest.raises(DdnssBlockedError):
+    """ucount (HTTP 200, no header) is a refusal of its own: the daily limit of a host, not of the address."""
+    with pytest.raises(DdnssLimitError):
         _parse(error("ucount"))
 
 

@@ -18,6 +18,7 @@ from .api import (
     DdnssConnectionError,
     DdnssError,
     DdnssInvalidHostnameError,
+    DdnssLimitError,
     DdnssPartialUpdateError,
     DdnssUnknownHostError,
     is_valid_txt,
@@ -130,6 +131,8 @@ def _error(err: DdnssError, hosts: str) -> HomeAssistantError:
     placeholders = {"hosts": hosts}
     if isinstance(err, DdnssAuthError):
         key = "invalid_auth"
+    elif isinstance(err, DdnssLimitError):
+        key = "limit"
     elif isinstance(err, DdnssBlockedError):
         key = "blocked"
     elif isinstance(err, DdnssConnectionError):

@@ -115,6 +115,7 @@
           "connection_error": "Connection error",
           "error": "Error",
           "good": "Updated",
+          "limit": "Daily limit reached",
           "nohost": "Unknown host",
           "notfqdn": "Invalid host name",
           "partial": "Some hosts unknown"
@@ -139,6 +140,7 @@
           "connection_error": "Connection error",
           "error": "Error",
           "good": "Updated",
+          "limit": "Daily limit reached",
           "nohost": "Unknown host",
           "notfqdn": "Invalid host name",
           "partial": "Some hosts unknown"
@@ -162,7 +164,7 @@
   },
   "exceptions": {
     "blocked": {
-      "message": "ddnss.de has blocked updates for {hosts} for a short time (too many requests, daily update limit reached or account suspended)"
+      "message": "ddnss.de has blocked updates for {hosts} for a short time (too many requests or account suspended)"
     },
     "connection_error": {
       "message": "Updating {hosts} on ddnss.de failed due to a connection error"
@@ -187,6 +189,12 @@
     },
     "invalid_txt": {
       "message": "The TXT value must have 1 to 255 characters and contain only printable ASCII characters (no umlauts, no line breaks)"
+    },
+    "limit": {
+      "message": "The daily update limit of {hosts} on ddnss.de is reached; the next attempt follows after the update interval"
+    },
+    "limit_partial": {
+      "message": "The daily update limit of at least one host in {hosts} on ddnss.de is reached; the other hosts were updated"
     },
     "mixed_domains": {
       "message": "The host names of the entry {entry} belong to different API domains. Please reconfigure the entry so that all host names are in ddnss.de zones or all in the same test domain."
