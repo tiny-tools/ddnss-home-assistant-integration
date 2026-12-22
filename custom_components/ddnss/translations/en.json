@@ -6,7 +6,7 @@
       "reconfigure_successful": "The settings were updated"
     },
     "error": {
-      "blocked": "ddnss.de has blocked requests from this address for a short time, or the daily update limit of a host is reached. Please try again in a few minutes.",
+      "blocked": "ddnss.de has blocked requests from this address for a short time, the daily update limit of a host is reached, or the account is suspended. Please try again in a few minutes. If the message stays, sign in at ddnss.de: the Control Center shows a suspension and its reason.",
       "cannot_connect": "Failed to connect to ddnss.de",
       "invalid_auth": "The update key is invalid",
       "invalid_hostname": "Please enter full host names such as nas-zuhause.ddnss.de, separated by commas, or \"all\"",
