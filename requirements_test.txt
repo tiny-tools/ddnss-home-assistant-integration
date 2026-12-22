@@ -1,2 +1,4 @@
 # Test dependencies; pins Home Assistant 2026.10.4 (Python 3.14).
 pytest-homeassistant-custom-component==0.13.375
+# Pinned below the pytest plugin: newer versions drop habluetooth.util.recover_adapter, which its fixtures patch.
+habluetooth==7.2.2
