@@ -32,22 +32,23 @@ project. It is free and open source (MIT license). Guide on the website:
 
 ## Installation
 
-The integration is installed as a custom repository; it is not part of the default catalog.
+The integration is part of the default catalog (since 2026-12-29); you do not have to add a repository.
 
 ### Marketplace (Home Assistant 2026.11 and newer)
 
-1. Settings → Marketplace → "Add from link", then enter `tiny-tools/ddnss-home-assistant-integration`. The
-   Marketplace asks you to connect a GitHub account for repositories outside its catalog.
-2. Install "ddnss.de" and restart Home Assistant.
+1. Settings → Marketplace, then search for "ddnss.de".
+2. Open the entry and select "Install". The setup opens afterwards; restart Home Assistant only if it asks for it.
+
+You do not need a GitHub account for this.
 
 ### HACS (Home Assistant 2026.9 and 2026.10)
 
-1. HACS → three dots → "Custom repositories" → add `https://github.com/tiny-tools/ddnss-home-assistant-integration`
-   with the type "Integration".
-2. Search for "ddnss.de", install it and restart Home Assistant.
+1. Open HACS and search for "ddnss.de".
+2. Open the entry, select "Download" and restart Home Assistant.
 
 With both you can also
 [open the repository in your Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=tiny-tools&repository=ddnss-home-assistant-integration&category=integration).
+If you added the integration as a custom repository before, you do not have to change anything.
 
 ### Manual
 
@@ -170,7 +171,7 @@ automation:
 - IPv6 result "Connection error": if the log says "could not be reached over IPv6", Home Assistant has no IPv6
   route to the internet. Enable IPv6 in the network settings of Home Assistant or turn "Update IPv6" off. If the
   log says "TLS certificate … not accepted", the problem is the certificate of the server, not your connection.
-- Diagnostics (device page → "Download diagnostics") never contain the update key.
+- Diagnostics (device page → "Download diagnostics") contain neither the update key nor the host names.
 
 ## Removal
 
@@ -213,14 +214,13 @@ quelloffen (MIT-Lizenz). Anleitung auf der Website:
 
 ### Installation
 
-Die Integration wird als benutzerdefiniertes Repository installiert; sie ist nicht im Standardkatalog enthalten.
+Die Integration ist im Standardkatalog enthalten (seit 29.12.2026); Sie müssen kein Repository hinzufügen.
 
-- **Marketplace (ab Home Assistant 2026.11):** Einstellungen → Marketplace → "Add from link", dann
-  `tiny-tools/ddnss-home-assistant-integration` eintragen, "ddnss.de" installieren und Home Assistant neu starten.
-  Für Repositories außerhalb des Katalogs verlangt der Marketplace eine Verbindung mit einem GitHub-Konto.
-- **HACS (Home Assistant 2026.9 und 2026.10):** HACS → drei Punkte → "Benutzerdefinierte Repositories" →
-  `https://github.com/tiny-tools/ddnss-home-assistant-integration` mit dem Typ "Integration" hinzufügen, "ddnss.de"
-  installieren und Home Assistant neu starten.
+- **Marketplace (ab Home Assistant 2026.11):** Einstellungen → Marketplace, nach "ddnss.de" suchen, den Eintrag öffnen
+  und installieren. Danach öffnet sich die Einrichtung; ein Neustart ist nur nötig, wenn Home Assistant darum bittet.
+  Ein GitHub-Konto brauchen Sie dafür nicht.
+- **HACS (Home Assistant 2026.9 und 2026.10):** HACS öffnen, nach "ddnss.de" suchen, die Integration herunterladen und
+  Home Assistant neu starten.
 - **Manuell:** den Ordner `custom_components/ddnss` in den Ordner `custom_components` Ihrer Home-Assistant-
   Konfiguration kopieren und Home Assistant neu starten.
 

@@ -9,13 +9,15 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
 
+from .const import CONF_HOSTS
 from .coordinator import DdnssConfigEntry, blocked_for, entry_api_domain, entry_api_server
 
-TO_REDACT = {CONF_API_KEY, "unique_id"}
+# The title of an entry consists of its host names, which point at the home connection of the user.
+TO_REDACT = {CONF_API_KEY, CONF_HOSTS, "title", "unique_id"}
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: DdnssConfigEntry) -> dict[str, Any]:
-    """Return diagnostics for a config entry. The update key and its hash are redacted."""
+    """Return diagnostics for a config entry. The update key, its hash and the host names are redacted."""
     coordinator = entry.runtime_data
     blocked = blocked_for(hass)
     return {

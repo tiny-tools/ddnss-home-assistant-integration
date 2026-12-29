@@ -163,11 +163,26 @@ async def test_update_action_failure(
 
 
 async def test_diagnostics(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
-    """Diagnostics never contain the update key or its hash."""
+    """Diagnostics never contain the update key, its hash or the host names."""
     diagnostics = await async_get_config_entry_diagnostics(hass, loaded)
     text = repr(diagnostics)
     assert TEST_KEY not in text
     assert loaded.unique_id not in text
-    assert diagnostics["entry"]["data"]["api_key"] == "**REDACTED**"
+    assert TEST_HOST not in text
+    assert diagnostics["entry"]["title"] == "**REDACTED**"
+    assert diagnostics["entry"]["data"] == {"api_key": "**REDACTED**", "hosts": "**REDACTED**"}
     assert diagnostics["families"]["ipv4"]["result"] == "good"
     assert diagnostics["api_domain"] == "ddnss.de"
+
+
+async def test_diagnostics_after_failure(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, loaded: MockConfigEntry
+) -> None:
+    """The last error, whose message names the hosts, does not reveal them in the diagnostics."""
+    aioclient_mock.get(IPV4_URL, **flooding())
+    aioclient_mock.get(IPV6_URL, **flooding())
+    await loaded.runtime_data.async_refresh()
+    diagnostics = await async_get_config_entry_diagnostics(hass, loaded)
+    assert diagnostics["last_update_success"] is False
+    assert diagnostics["last_exception"] is not None
+    assert TEST_HOST not in repr(diagnostics)
